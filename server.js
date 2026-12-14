@@ -74,10 +74,25 @@ app.post('/api/admin/logout', requireAdmin, (req, res) => {
 });
 
 // ── 공통 ──
+// 재고 = 전체 남은 수량(remaining) 중 현장 전용(onsite_hold)을 떼어 둔 구조
+//   앱 예약 가능 = remaining - onsite_hold  /  현장 등록 가능 = remaining (현장 전용분을 먼저 사용)
+const stockRows = (storeId) => db.prepare(`SELECT b.id, b.name, b.price, st.remaining, st.onsite_hold, st.onsite_ratio FROM breads b
+    JOIN store_stock st ON st.bread_id = b.id AND st.store_id = ? ORDER BY b.id`).all(storeId);
+
+// 손님용: 앱에서 예약 가능한 수량만 보여줌
 function breadList(storeId) {
-  return db.prepare(`SELECT b.id, b.name, b.price, st.remaining FROM breads b
-    JOIN store_stock st ON st.bread_id = b.id AND st.store_id = ? ORDER BY b.id`).all(storeId)
-    .map((b) => ({ ...b, soldOut: b.remaining <= 0 }));
+  return stockRows(storeId).map((b) => {
+    const app = b.remaining - b.onsite_hold;
+    return { id: b.id, name: b.name, price: b.price, remaining: app, soldOut: app <= 0,
+      onsiteOnly: app <= 0 && b.remaining > 0 };   // 앱 예약분 마감, 매장 현장 구매는 가능
+  });
+}
+// 운영자용: 전체·앱·현장 전용 수량과 현장 비율
+function adminBreadList(storeId) {
+  return stockRows(storeId).map((b) => ({
+    id: b.id, name: b.name, price: b.price, remaining: b.remaining, soldOut: b.remaining <= 0,
+    onsiteHold: b.onsite_hold, appAvailable: b.remaining - b.onsite_hold, onsiteRatio: b.onsite_ratio,
+  }));
 }
 
 function ticketDetail(t) {
@@ -105,7 +120,7 @@ const findTicket = (storeId, date, number) => {
 
 // ── 빵 목록 (손님): 지점별 남은 수량과 품절 여부 ──
 app.get('/api/breads', (req, res) => res.json(breadList(customerStore(req).id)));
-app.get('/api/admin/breads', requireAdmin, (req, res) => res.json(breadList(req.admin.storeId)));
+app.get('/api/admin/breads', requireAdmin, (req, res) => res.json(adminBreadList(req.admin.storeId)));
 
 // ── 운영자: 이번 회차 생산 수량 등록 (내 지점 남은 수량에 더함) ──
 app.post('/api/admin/production', requireAdmin, (req, res) => {
@@ -115,13 +130,43 @@ app.post('/api/admin/production', requireAdmin, (req, res) => {
     for (const { breadId, qty } of list) {
       const n = Number(qty);
       if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, '생산 수량은 1 이상의 정수여야 합니다.');
-      const r = db.prepare('UPDATE store_stock SET remaining = remaining + ? WHERE store_id = ? AND bread_id = ?').run(n, storeId, breadId);
-      if (r.changes === 0) throw new ApiError(404, `빵(${breadId})을 찾을 수 없습니다.`);
+      const st = db.prepare('SELECT onsite_ratio FROM store_stock WHERE store_id = ? AND bread_id = ?').get(storeId, breadId);
+      if (!st) throw new ApiError(404, `빵(${breadId})을 찾을 수 없습니다.`);
+      const hold = Math.round(n * st.onsite_ratio / 100);   // 현장 비율만큼 현장 전용으로 자동 배정
+      db.prepare('UPDATE store_stock SET remaining = remaining + ?, onsite_hold = onsite_hold + ? WHERE store_id = ? AND bread_id = ?')
+        .run(n, hold, storeId, breadId);
       db.prepare('INSERT INTO productions (store_id, bread_id, qty, biz_date, created_at) VALUES (?,?,?,?,?)')
         .run(storeId, breadId, n, today(), now());
     }
   })();
-  res.json(breadList(storeId));
+  res.json(adminBreadList(storeId));
+});
+
+// ── 운영자: 현장 전용 수량 관리 ──
+//   ratio: 이후 생산 등록 시 현장 전용으로 떼어 둘 비율(%)
+//   hold : 지금 남은 수량 중 현장 전용 수량 (0 ~ 남은 수량). 0으로 하면 모두 앱에 풀림
+app.put('/api/admin/onsite', requireAdmin, (req, res) => {
+  const storeId = req.admin.storeId;
+  const list = Array.isArray(req.body.items) ? req.body.items : [req.body];
+  db.transaction(() => {
+    for (const { breadId, ratio, hold } of list) {
+      const st = db.prepare(`SELECT st.*, b.name FROM store_stock st JOIN breads b ON b.id = st.bread_id
+        WHERE st.store_id = ? AND st.bread_id = ?`).get(storeId, breadId);
+      if (!st) throw new ApiError(404, `빵(${breadId})을 찾을 수 없습니다.`);
+      if (ratio !== undefined) {
+        const r = Number(ratio);
+        if (!Number.isInteger(r) || r < 0 || r > 100) throw new ApiError(400, `${st.name}: 현장 비율은 0~100 사이 정수여야 합니다.`);
+        db.prepare('UPDATE store_stock SET onsite_ratio = ? WHERE store_id = ? AND bread_id = ?').run(r, storeId, breadId);
+      }
+      if (hold !== undefined) {
+        const h = Number(hold);
+        if (!Number.isInteger(h) || h < 0) throw new ApiError(400, `${st.name}: 현장 전용 수량은 0 이상의 정수여야 합니다.`);
+        if (h > st.remaining) throw new ApiError(400, `${st.name}: 현장 전용 수량은 남은 수량(${st.remaining}개)을 넘을 수 없습니다.`);
+        db.prepare('UPDATE store_stock SET onsite_hold = ? WHERE store_id = ? AND bread_id = ?').run(h, storeId, breadId);
+      }
+    }
+  })();
+  res.json(adminBreadList(storeId));
 });
 
 // ── 대기 등록 + 예약 (두 경로 공통 처리) ──
@@ -131,13 +176,24 @@ const createTicket = db.transaction((storeId, channel, items, payment) => {
   for (const { breadId, qty } of items) {
     const n = Number(qty);
     if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, '수량은 1 이상의 정수여야 합니다.');
-    const b = db.prepare(`SELECT b.name, b.price, st.remaining FROM breads b
+    const b = db.prepare(`SELECT b.name, b.price, st.remaining, st.onsite_hold FROM breads b
       JOIN store_stock st ON st.bread_id = b.id AND st.store_id = ? WHERE b.id = ?`).get(storeId, breadId);
     if (!b) throw new ApiError(404, `빵(${breadId})을 찾을 수 없습니다.`);
     if (b.remaining <= 0) throw new ApiError(409, `${b.name}은(는) 품절입니다.`);
-    if (b.remaining < n) throw new ApiError(409, `${b.name}의 남은 수량(${b.remaining}개)이 부족합니다.`);
-    // 남은 수량에서 차감 (트랜잭션 안에서 처리하므로 동시 요청에도 음수가 되지 않음)
-    db.prepare('UPDATE store_stock SET remaining = remaining - ? WHERE store_id = ? AND bread_id = ?').run(n, storeId, breadId);
+    let useHold = 0;
+    if (channel === 'APP') {
+      // 앱 손님은 현장 전용분을 제외한 수량만 예약 가능
+      const app = b.remaining - b.onsite_hold;
+      if (app <= 0) throw new ApiError(409, `${b.name}은(는) 앱 예약분이 마감되었습니다. 매장 현장 구매는 가능합니다.`);
+      if (app < n) throw new ApiError(409, `${b.name}의 앱 예약 가능 수량(${app}개)이 부족합니다.`);
+    } else {
+      // 현장 손님은 현장 전용분을 먼저 사용하고, 부족하면 나머지 수량도 사용
+      if (b.remaining < n) throw new ApiError(409, `${b.name}의 남은 수량(${b.remaining}개)이 부족합니다.`);
+      useHold = Math.min(n, b.onsite_hold);
+    }
+    // 남은 수량에서 차감 (트랜잭션 안에서 처리하므로 동시 요청에도 음수·초과 예약이 생기지 않음)
+    db.prepare('UPDATE store_stock SET remaining = remaining - ?, onsite_hold = onsite_hold - ? WHERE store_id = ? AND bread_id = ?')
+      .run(n, useHold, storeId, breadId);
     total += b.price * n;
   }
   const date = today();
@@ -199,7 +255,7 @@ app.get('/api/admin/report', requireAdmin, (req, res) => {
       COALESCE(SUM(CASE WHEN t.channel = 'APP' THEN r.qty END), 0) AS reservedApp,
       COALESCE(SUM(CASE WHEN t.channel = 'ONSITE' THEN r.qty END), 0) AS reservedOnsite,
       COALESCE(SUM(r.qty), 0) AS reservedTotal,
-      st.remaining
+      st.remaining, st.onsite_hold AS onsiteHold, st.onsite_ratio AS onsiteRatio
     FROM breads b
     JOIN store_stock st ON st.bread_id = b.id AND st.store_id = @s
     LEFT JOIN reservations r ON r.bread_id = b.id

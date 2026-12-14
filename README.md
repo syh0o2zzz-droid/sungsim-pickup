@@ -9,6 +9,10 @@
 - 배포 URL: 손님 http://52.63.140.105/ · 운영자 http://52.63.140.105/admin.html
 - 시스템 구성도: docs/architecture.png (설명: docs/architecture.html)
 
+## 현장 전용 수량 (피크 시간 대비)
+빵별로 남은 수량 중 일부를 현장 전용으로 떼어 둔다. 앱 손님은 `남은 수량 − 현장 전용`까지만 예약할 수 있고,
+현장 손님은 현장 전용분을 먼저 쓰고 모자라면 나머지도 쓴다. 운영자 화면에서 빵별 현장 비율(%)과 현장 전용 수량을 관리한다.
+
 ## 로컬 실행
 ```
 npm install
@@ -36,6 +40,7 @@ DB_PATH=/var/lib/sungsim/sungsim.db node scripts/add-account.js <지점코드> <
 | GET | /api/tickets/:number?store= | (손님) 상태·내 앞 대기 인원 |
 | POST | /api/admin/production | (운영자) 회차 생산 수량 등록 |
 | POST | /api/admin/tickets | (운영자) 현장 손님 등록+예약 → B-번호 |
+| PUT | /api/admin/onsite | (운영자) 빵별 현장 비율·현장 전용 수량 설정 |
 | GET | /api/admin/queue | (운영자) 통합 대기열 |
 | PATCH | /api/admin/tickets/:number | (운영자) 대기→호출→수령 완료 |
 | GET | /api/admin/report?date= | (운영자) 영업 종료 내역 |

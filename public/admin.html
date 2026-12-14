@@ -17,7 +17,7 @@
   header .right button { background:#fff2; color:#fff; border:0; border-radius:6px; padding:6px 10px; cursor:pointer; }
   main { padding:18px 20px; max-width:1400px; margin:0 auto; }
   .hidden { display:none !important; }
-  .cols { display:grid; grid-template-columns:380px 1fr; gap:18px; align-items:start; }
+  .cols { display:grid; grid-template-columns:440px 1fr; gap:18px; align-items:start; }
   @media (max-width: 900px) { .cols { grid-template-columns:1fr; } }
   .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
   .card h2 { font-size:16px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
@@ -55,6 +55,16 @@
   .store-badge { background:var(--brand); color:#fff; border-radius:6px; padding:4px 10px; font-weight:700; font-size:13px; }
   .toast { position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:10px; color:#fff; z-index:20; font-weight:600; }
   .toast.err { background:#c0392b; } .toast.ok { background:#27ae60; }
+  .hold { display:inline-block; margin-left:4px; font-size:11px; color:#8e44ad; font-weight:700; }
+  .split { font-size:12px; color:var(--muted); }
+  .split b { color:var(--ink); }
+  .nw, .hold-table td { white-space:nowrap; }
+  .hold-table input { width:52px; padding:5px; }
+  .hold-table td:first-child { white-space:normal; }
+  input.dirty { border-color:var(--brand); background:#fff7ec; }
+  .btn-row { display:flex; gap:8px; margin-top:10px; }
+  .btn-row .btn { flex:1; padding:10px; }
+  .btn.light { background:#fff; color:var(--brand); border:1px solid var(--brand); }
   .bar { height:8px; border-radius:4px; background:#f0e8dc; overflow:hidden; min-width:80px; }
   .bar i { display:block; height:100%; background:var(--brand); }
   @media print { header, .noprint { display:none !important; } body { background:#fff; } .card { border:0; } }
@@ -97,7 +107,23 @@
             <tbody id="prodBody"></tbody>
           </table>
           <button class="btn block" id="prodBtn">입력한 수량 한꺼번에 등록</button>
-          <p class="muted">등록한 수량만큼 남은 수량이 늘어나고, 손님 화면에 바로 반영됩니다.</p>
+          <p class="muted">등록한 수량만큼 남은 수량이 늘어나고, 손님 화면에 바로 반영됩니다.
+            현장 비율이 설정된 빵은 그 비율만큼 <b style="color:#8e44ad">현장 전용</b>으로 자동 배정됩니다.</p>
+        </div>
+
+        <div class="card">
+          <h2>🏷️ 현장 전용 수량 관리</h2>
+          <table>
+            <thead><tr><th>빵</th><th class="num">남은</th><th class="num">📱 앱 가능</th><th class="nw">🏪 현장 전용</th><th class="nw">현장 비율</th></tr></thead>
+            <tbody id="holdBody" class="hold-table"></tbody>
+          </table>
+          <div class="btn-row">
+            <button class="btn" id="holdSave">변경 내용 저장</button>
+            <button class="btn light" id="holdRelease">현장분 모두 앱에 풀기</button>
+          </div>
+          <p class="muted">· <b>현장 전용</b>: 지금 남은 수량 중 앱 예약에서 제외할 개수 (현장 손님만 사용)<br>
+            · <b>현장 비율</b>: 다음 생산 등록부터 자동으로 현장 전용에 배정할 비율<br>
+            · 현장 손님은 현장 전용분을 먼저 쓰고, 모자라면 앱 가능 수량도 사용합니다.</p>
         </div>
 
         <div class="card">
@@ -200,7 +226,7 @@ async function refresh() {
   try {
     [breads, queue] = await Promise.all([api('/api/admin/breads'), api('/api/admin/queue')]);
   } catch (e) { return; }
-  renderProd(); renderOnsite(false); renderQueue(); renderStats();
+  renderProd(); renderHold(); renderOnsite(false); renderQueue(); renderStats();
 }
 
 // ── 탭 ──
@@ -222,7 +248,8 @@ function renderStats() {
 // ── 생산 수량 등록 ──
 function remainCell(b) {
   return b.soldOut ? '<span class="tag soldout">품절</span>'
-    : `<span class="${b.remaining <= 5 ? 'low' : ''}">${b.remaining}개</span>`;
+    : `<span class="${b.remaining <= 5 ? 'low' : ''}">${b.remaining}개</span>` +
+      (b.onsiteHold > 0 ? `<span class="hold">(현장 ${b.onsiteHold})</span>` : '');
 }
 function renderProd() {
   const body = $('prodBody');
@@ -243,6 +270,54 @@ $('prodBtn').onclick = async () => {
     $('prodBody').querySelectorAll('input').forEach((i) => i.value = '');
     toast(`${items.length}종 생산 수량을 등록했습니다.`, true); document.activeElement.blur(); refresh();
   } catch (e) { toast(e.message); }
+};
+
+// ── 현장 전용 수량 관리 ──
+const holdRemainCell = (b) => b.soldOut ? '<span class="tag soldout">품절</span>' : `${b.remaining}개`;
+function renderHold() {
+  const body = $('holdBody');
+  const keep = {};   // 입력 중이거나 아직 저장하지 않은 값은 유지
+  body.querySelectorAll('input').forEach((i) => { if (i.classList.contains('dirty') || i === document.activeElement) keep[i.dataset.k + i.dataset.id] = i.value; });
+  if (body.contains(document.activeElement)) {   // 입력 중에는 숫자만 갱신
+    breads.forEach((b) => { const r = $('hr-' + b.id), a = $('ha-' + b.id); if (r) r.innerHTML = holdRemainCell(b); if (a) a.textContent = b.appAvailable + '개'; });
+    return;
+  }
+  body.innerHTML = breads.map((b) => {
+    const h = keep['hold' + b.id], r = keep['ratio' + b.id];
+    return `<tr><td>${b.name}</td><td class="num" id="hr-${b.id}">${holdRemainCell(b)}</td>
+      <td class="num ${b.appAvailable <= 0 && b.remaining > 0 ? 'zero' : ''}" id="ha-${b.id}">${b.appAvailable}개</td>
+      <td><input type="number" min="0" max="${b.remaining}" step="1" data-k="hold" data-id="${b.id}" data-orig="${b.onsiteHold}"
+        value="${h ?? b.onsiteHold}" class="${h !== undefined && h != b.onsiteHold ? 'dirty' : ''}"> 개</td>
+      <td><input type="number" min="0" max="100" step="10" data-k="ratio" data-id="${b.id}" data-orig="${b.onsiteRatio}"
+        value="${r ?? b.onsiteRatio}" class="${r !== undefined && r != b.onsiteRatio ? 'dirty' : ''}"> %</td></tr>`;
+  }).join('');
+}
+$('holdBody').addEventListener('input', (e) => {
+  if (e.target.tagName === 'INPUT') e.target.classList.toggle('dirty', e.target.value !== e.target.dataset.orig);
+});
+async function saveHold(items, msg) {
+  try {
+    await api('/api/admin/onsite', { method:'PUT', body: JSON.stringify({ items }) });
+    $('holdBody').querySelectorAll('input').forEach((i) => i.classList.remove('dirty'));
+    if (document.activeElement) document.activeElement.blur();
+    toast(msg, true); refresh();
+  } catch (e) { toast(e.message); }
+}
+$('holdSave').onclick = () => {
+  const items = {};
+  $('holdBody').querySelectorAll('input.dirty').forEach((i) => {
+    const id = Number(i.dataset.id); items[id] = items[id] || { breadId: id };
+    items[id][i.dataset.k] = Number(i.value);
+  });
+  const list = Object.values(items);
+  if (!list.length) return toast('바꾼 내용이 없습니다.');
+  saveHold(list, `${list.length}종 현장 전용 설정을 저장했습니다.`);
+};
+$('holdRelease').onclick = () => {
+  const held = breads.filter((b) => b.onsiteHold > 0);
+  if (!held.length) return toast('현장 전용으로 떼어 둔 수량이 없습니다.');
+  if (!confirm(`현장 전용 ${held.reduce((a, b) => a + b.onsiteHold, 0)}개를 모두 앱 예약용으로 풀까요?`)) return;
+  saveHold(held.map((b) => ({ breadId: b.id, hold: 0 })), '현장 전용 수량을 모두 앱에 풀었습니다.');
 };
 
 // ── 현장 손님 등록 ──
@@ -319,12 +394,12 @@ async function loadReport() {
       <div class="stat">대기(미수령)<b style="color:#7f8c8d">${r.summary.waiting}</b></div>
     </div>
     <div class="card"><h2>🍞 빵별 예약 수량 <span class="muted">${r.store.name} · ${r.date}</span></h2>
-      <table><thead><tr><th>빵</th><th class="num">생산</th><th class="num">앱 예약</th><th class="num">현장 예약</th><th class="num">예약 합계</th><th></th><th class="num">남은 수량</th></tr></thead>
+      <table><thead><tr><th>빵</th><th class="num">생산</th><th class="num">앱 예약</th><th class="num">현장 예약</th><th class="num">예약 합계</th><th></th><th class="num">남은 수량</th><th class="num">현장 전용</th><th class="num">현장 비율</th></tr></thead>
       <tbody>${r.breads.map((b) => `<tr><td>${b.name}</td><td class="num">${b.produced}</td><td class="num">${b.reservedApp}</td>
         <td class="num">${b.reservedOnsite}</td><td class="num"><b>${b.reservedTotal}</b></td>
         <td><div class="bar"><i style="width:${b.reservedTotal / max * 100}%"></i></div></td>
-        <td class="num ${b.remaining === 0 ? 'zero' : ''}">${b.remaining}</td></tr>`).join('')}
-        <tr><th>합계</th><th class="num">${tot('produced')}</th><th class="num">${tot('reservedApp')}</th><th class="num">${tot('reservedOnsite')}</th><th class="num">${tot('reservedTotal')}</th><th></th><th></th></tr>
+        <td class="num ${b.remaining === 0 ? 'zero' : ''}">${b.remaining}</td><td class="num">${b.onsiteHold}</td><td class="num">${b.onsiteRatio}%</td></tr>`).join('')}
+        <tr><th>합계</th><th class="num">${tot('produced')}</th><th class="num">${tot('reservedApp')}</th><th class="num">${tot('reservedOnsite')}</th><th class="num">${tot('reservedTotal')}</th><th></th><th class="num">${tot('remaining')}</th><th class="num">${tot('onsiteHold')}</th><th></th></tr>
       </tbody></table>
       <p class="muted">남은 수량은 현재 시점 기준입니다.</p></div>
     <div class="card"><h2>📋 대기 번호별 최종 상태</h2>

@@ -1,5 +1,5 @@
 // SQLite 데이터베이스: 파일(data/sungsim.db)에 저장되므로 서버를 재시작해도 데이터가 유지된다.
-// 다지점 확장 구조: stores(지점) - admin_users(지점별 운영자 계정) - store_stock(지점별 남은 수량)
+// 다지점 확장 구조: stores(지점) - admin_users(지점별 운영자 계정) - store_stock(지점별 남은 수량·현장 전용 수량)
 //                  tickets / productions 는 store_id 로 지점 구분
 const path = require('path');
 const fs = require('fs');
@@ -90,7 +90,9 @@ CREATE TABLE IF NOT EXISTS breads (            -- 메뉴 (전 지점 공통)
 CREATE TABLE IF NOT EXISTS store_stock (       -- 지점별 빵 남은 수량
   store_id  INTEGER NOT NULL REFERENCES stores(id),
   bread_id  INTEGER NOT NULL REFERENCES breads(id),
-  remaining INTEGER NOT NULL DEFAULT 0 CHECK (remaining >= 0),
+  remaining INTEGER NOT NULL DEFAULT 0 CHECK (remaining >= 0),       -- 전체 남은 수량
+  onsite_hold  INTEGER NOT NULL DEFAULT 0 CHECK (onsite_hold >= 0),  -- 그중 현장 전용으로 떼어 둔 수량
+  onsite_ratio INTEGER NOT NULL DEFAULT 0 CHECK (onsite_ratio BETWEEN 0 AND 100), -- 생산 등록 시 현장 전용 비율(%)
   PRIMARY KEY (store_id, bread_id)
 );
 CREATE TABLE IF NOT EXISTS productions (       -- 회차별 생산 등록 이력
@@ -124,6 +126,13 @@ if (db.prepare('SELECT COUNT(*) AS c FROM breads').get().c === 0) {
   const ins = db.prepare('INSERT INTO breads (id, name, price) VALUES (?, ?, ?)');
   [[1, '튀김소보로', 1700], [2, '판타롱부추빵', 2000], [3, '명란바게트', 3800], [4, '보문산메아리', 6500], [5, '작은메아리', 3000]]
     .forEach((b) => ins.run(...b));
+}
+
+// 현장 전용 수량 컬럼 추가 (이전 버전 DB 이관: 기본값 0 → 기존과 동일하게 동작)
+if (!columns('store_stock').includes('onsite_hold')) {
+  db.exec('ALTER TABLE store_stock ADD COLUMN onsite_hold INTEGER NOT NULL DEFAULT 0 CHECK (onsite_hold >= 0)');
+  db.exec('ALTER TABLE store_stock ADD COLUMN onsite_ratio INTEGER NOT NULL DEFAULT 0 CHECK (onsite_ratio BETWEEN 0 AND 100)');
+  console.log('[migrate] store_stock → onsite_hold, onsite_ratio 추가');
 }
 
 // 지점별 재고 행 준비 (기존 DB의 breads.remaining 값은 본점 재고로 옮김)

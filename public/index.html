@@ -29,6 +29,8 @@
   .left { font-size:13px; font-weight:600; color:#27ae60; }
   .left.low { color:#e67e22; }
   .sold .emoji, .sold .info b { opacity:.4; }
+  .badge.app-closed { background:#e67e22; }
+  .onsite-note { font-size:12px; font-weight:700; color:#8e44ad; }
   .badge { background:#c0392b; color:#fff; border-radius:8px; padding:4px 10px; font-size:13px; font-weight:700; }
   .qty { display:flex; align-items:center; gap:8px; }
   .qty button { width:34px; height:34px; border-radius:50%; border:1px solid var(--brand); background:#fff; color:var(--brand); font-size:20px; line-height:1; }
@@ -206,15 +208,14 @@ window.chg = (id, d) => {
   renderList();
 };
 function renderList() {
-  // loadBreads의 렌더링 부분만 재사용
-  const saved = api;
   $('breadList').innerHTML = breads.map((b) => {
     const q = cart[b.id] || 0;
     return `<div class="bread ${b.soldOut ? 'sold' : ''}">
       <div class="emoji">${EMOJI[b.id] || '🍞'}</div>
       <div class="info"><b>${b.name}</b><small>${won(b.price)}</small><br>
-        ${b.soldOut ? '' : `<span class="left ${b.remaining <= 5 ? 'low' : ''}">남은 수량 ${b.remaining}개</span>`}</div>
-      ${b.soldOut ? '<span class="badge">품절</span>' : `
+        ${b.soldOut ? (b.onsiteOnly ? '<span class="onsite-note">🏪 매장 현장 구매 가능</span>' : '')
+          : `<span class="left ${b.remaining <= 5 ? 'low' : ''}">앱 예약 가능 ${b.remaining}개</span>`}</div>
+      ${b.soldOut ? (b.onsiteOnly ? '<span class="badge app-closed">앱 마감</span>' : '<span class="badge">품절</span>') : `
       <div class="qty">
         <button onclick="chg(${b.id},-1)" ${q === 0 ? 'disabled' : ''} aria-label="빼기">−</button>
         <output>${q}</output>
