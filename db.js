@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS tickets (           -- 대기 번호
   channel        TEXT NOT NULL CHECK (channel IN ('APP','ONSITE')),
   status         TEXT NOT NULL DEFAULT 'WAITING' CHECK (status IN ('WAITING','CALLED','DONE')),
   payment_status TEXT NOT NULL,                -- PAID_MOCK(앱 모의결제) / PAY_AT_COUNTER(현장결제)
+  phone          TEXT,                         -- 손님 휴대전화 (숫자만, 조회용. 앱 필수 / 현장 선택)
   total_price    INTEGER NOT NULL,
   biz_date       TEXT NOT NULL,
   created_at     TEXT NOT NULL,
@@ -116,6 +117,14 @@ CREATE TABLE IF NOT EXISTS reservations (      -- 대기 번호별 예약한 빵
   qty       INTEGER NOT NULL CHECK (qty > 0)
 );
 CREATE INDEX IF NOT EXISTS idx_tickets_store_date ON tickets(store_id, biz_date);
+`);
+// 전화번호 컬럼 추가 (이전 버전 DB 이관: 기존 대기번호는 전화번호 없음 → 대기번호로만 조회)
+if (!columns('tickets').includes('phone')) {
+  db.exec('ALTER TABLE tickets ADD COLUMN phone TEXT');
+  console.log('[migrate] tickets → phone 추가');
+}
+db.exec(`
+CREATE INDEX IF NOT EXISTS idx_tickets_phone ON tickets(store_id, biz_date, phone);
 CREATE INDEX IF NOT EXISTS idx_res_ticket ON reservations(ticket_id);
 `);
 db.pragma('foreign_keys = ON');

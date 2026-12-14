@@ -13,6 +13,10 @@
 빵별로 남은 수량 중 일부를 현장 전용으로 떼어 둔다. 앱 손님은 `남은 수량 − 현장 전용`까지만 예약할 수 있고,
 현장 손님은 현장 전용분을 먼저 쓰고 모자라면 나머지도 쓴다. 운영자 화면에서 빵별 현장 비율(%)과 현장 전용 수량을 관리한다.
 
+## 전화번호로 대기 조회
+대기 번호(A-앱 / B-현장)는 그대로 두고, 조회만 전화번호로도 할 수 있다. 앱 예약은 결제 단계에서 휴대전화 번호 필수,
+현장 손님은 직원이 선택 입력한다. 화면과 API 응답에는 `010-****-5678`처럼 가린 번호만 나가고, 조회는 POST로 보낸다.
+
 ## 로컬 실행
 ```
 npm install
@@ -36,8 +40,9 @@ DB_PATH=/var/lib/sungsim/sungsim.db node scripts/add-account.js <지점코드> <
 | GET | /api/breads?store= | 빵 목록·남은 수량·품절 |
 | POST | /api/admin/login | 지점 계정 로그인 → 토큰 |
 | POST | /api/admin/logout | 로그아웃 |
-| POST | /api/tickets | (손님) 모의 결제 후 대기 등록+예약 → A-번호 |
+| POST | /api/tickets | (손님) 전화번호·모의 결제 후 대기 등록+예약 → A-번호 |
 | GET | /api/tickets/:number?store= | (손님) 상태·내 앞 대기 인원 |
+| POST | /api/tickets/lookup | (손님) 전화번호로 오늘의 대기 번호 조회 `{phone, store}` |
 | POST | /api/admin/production | (운영자) 회차 생산 수량 등록 |
 | POST | /api/admin/tickets | (운영자) 현장 손님 등록+예약 → B-번호 |
 | PUT | /api/admin/onsite | (운영자) 빵별 현장 비율·현장 전용 수량 설정 |

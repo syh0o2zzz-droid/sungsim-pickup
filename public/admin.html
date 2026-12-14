@@ -61,6 +61,7 @@
   .nw, .hold-table td { white-space:nowrap; }
   .hold-table input { width:52px; padding:5px; }
   .hold-table td:first-child { white-space:normal; }
+  .phone-m { font-size:11px; font-weight:500; color:var(--muted); letter-spacing:0; }
   input.dirty { border-color:var(--brand); background:#fff7ec; }
   .btn-row { display:flex; gap:8px; margin-top:10px; }
   .btn-row .btn { flex:1; padding:10px; }
@@ -133,6 +134,9 @@
             <tbody id="onsiteBody"></tbody>
           </table>
           <div class="muted" style="margin-top:8px">합계 <b id="onsiteSum">0원</b> · 결제는 매장 카운터에서 진행</div>
+          <label class="muted" for="onsitePhone" style="display:block;margin-top:10px">📞 손님 전화번호 (선택 · 입력하면 손님이 휴대폰에서 전화번호로 조회 가능)</label>
+          <input id="onsitePhone" type="tel" inputmode="numeric" placeholder="010-1234-5678" maxlength="13"
+            style="width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:15px;margin-top:4px">
           <button class="btn block dark" id="onsiteBtn">대기 번호 발급</button>
           <div id="issued" class="issued hidden"></div>
         </div>
@@ -338,15 +342,23 @@ window.os = (id, d) => {
   const b = breads.find((x) => x.id === id);
   onsite[id] = Math.min(b.remaining, Math.max(0, (onsite[id] || 0) + d)); renderOnsite();
 };
+$('onsitePhone').addEventListener('input', (e) => {   // 010-1234-5678 형태로 자동 하이픈
+  const d = e.target.value.replace(/\D/g, '').slice(0, 11);
+  e.target.value = d.length < 4 ? d : d.length < 8 ? d.slice(0, 3) + '-' + d.slice(3)
+    : d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4);
+});
 $('onsiteBtn').onclick = async () => {
   const items = Object.entries(onsite).filter(([, q]) => q > 0).map(([id, qty]) => ({ breadId: Number(id), qty }));
+  const phone = $('onsitePhone').value.replace(/\D/g, '');
+  if (phone && !/^01[016789]\d{7,8}$/.test(phone)) return toast('전화번호 형식을 확인하세요. (예: 010-1234-5678) 입력하지 않아도 등록할 수 있습니다.');
   try {
-    const t = await api('/api/admin/tickets', { method:'POST', body: JSON.stringify({ items }) });
+    const t = await api('/api/admin/tickets', { method:'POST', body: JSON.stringify({ items, phone }) });
     Object.keys(onsite).forEach((k) => delete onsite[k]);
+    $('onsitePhone').value = '';
     $('issued').classList.remove('hidden');
     $('issued').innerHTML = `손님께 안내할 대기 번호<div class="n">${t.number}</div>
       ${t.items.map((i) => `${i.name} ${i.qty}개`).join(', ')} · ${won(t.totalPrice)}<br>
-      <span class="muted">내 앞 대기 ${t.ahead}명 · 휴대폰에서 이 번호로 상태 조회 가능</span>`;
+      <span class="muted">내 앞 대기 ${t.ahead}명 · 휴대폰에서 이 번호${t.phoneMasked ? '나 전화번호(' + t.phoneMasked + ')' : ''}로 상태 조회 가능</span>`;
     toast(`${t.number} 발급 완료`, true); refresh();
   } catch (e) { toast(e.message); refresh(); }
 };
@@ -361,7 +373,7 @@ function renderQueue() {
   const rows = queue.map((t, i) => ({ ...t, order: i + 1 })).filter((t) =>
     filter === 'ALL' ? true : filter === 'DONE' ? t.status === 'DONE' : t.status !== 'DONE');
   $('queueBody').innerHTML = rows.length ? rows.map((t) => `<tr class="row-${t.status}">
-    <td>${t.order}</td><td class="big-num">${t.number}</td><td><span class="src ${t.channel}">${SRC[t.channel]}</span></td>
+    <td>${t.order}</td><td class="big-num">${t.number}${t.phoneMasked ? `<div class="phone-m">📞 ${t.phoneMasked}</div>` : ''}</td><td><span class="src ${t.channel}">${SRC[t.channel]}</span></td>
     <td>${t.items.map((i) => `${i.name} ${i.qty}`).join(', ')}</td><td class="num">${won(t.totalPrice)}</td>
     <td class="muted">${PAY[t.paymentStatus]}</td>
     <td><span class="tag st-${t.status}">${t.statusText}</span></td>
@@ -404,7 +416,7 @@ async function loadReport() {
       <p class="muted">남은 수량은 현재 시점 기준입니다.</p></div>
     <div class="card"><h2>📋 대기 번호별 최종 상태</h2>
       <table><thead><tr><th>대기 번호</th><th>경로</th><th>예약 빵</th><th class="num">금액</th><th>결제</th><th>등록</th><th>호출</th><th>수령</th><th>최종 상태</th></tr></thead>
-      <tbody>${r.tickets.length ? r.tickets.map((t) => `<tr><td><b>${t.number}</b></td><td><span class="src ${t.channel}">${SRC[t.channel]}</span></td>
+      <tbody>${r.tickets.length ? r.tickets.map((t) => `<tr><td><b>${t.number}</b>${t.phoneMasked ? `<div class="phone-m">📞 ${t.phoneMasked}</div>` : ''}</td><td><span class="src ${t.channel}">${SRC[t.channel]}</span></td>
         <td>${t.items.map((i) => `${i.name} ${i.qty}`).join(', ')}</td><td class="num">${won(t.totalPrice)}</td><td class="muted">${PAY[t.paymentStatus]}</td>
         <td>${hm(t.createdAt)}</td><td>${hm(t.calledAt)}</td><td>${hm(t.doneAt)}</td>
         <td><span class="tag st-${t.status}">${t.statusText}</span></td></tr>`).join('')

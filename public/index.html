@@ -56,6 +56,14 @@
   .lookup { display:flex; gap:8px; }
   .lookup input { flex:1; font-size:17px; padding:12px; border:1px solid var(--line); border-radius:10px; text-transform:uppercase; }
   .lookup button { border:0; background:var(--ink); color:#fff; border-radius:10px; padding:0 18px; font-weight:700; }
+  .seg { display:flex; background:#efe6d8; border-radius:10px; padding:4px; margin-bottom:12px; }
+  .seg button { flex:1; border:0; background:transparent; padding:10px; border-radius:8px; font-size:15px; font-weight:700; color:var(--muted); }
+  .seg button.on { background:#fff; color:var(--brand); box-shadow:0 1px 3px #0002; }
+  .phone-in { width:100%; font-size:18px; padding:12px; border:1px solid var(--line); border-radius:10px; letter-spacing:1px; }
+  .phone-in.err { border-color:#c0392b; background:#fff5f4; }
+  .res-item { display:flex; align-items:center; justify-content:space-between; width:100%; border:1px solid var(--line); background:#fff; border-radius:12px; padding:12px 14px; margin-top:8px; text-align:left; }
+  .res-item b { font-size:22px; color:var(--brand); }
+  .res-item small { color:var(--muted); display:block; }
   .toast { position:fixed; left:50%; top:70px; transform:translateX(-50%); background:#c0392b; color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; z-index:20; max-width:90%; }
   .muted { color:var(--muted); font-size:13px; }
   h2 { font-size:17px; margin:0 0 10px; }
@@ -88,6 +96,11 @@
       <div id="paySummary"></div>
     </div>
     <div class="card">
+      <h2>📞 연락처 <span class="muted">(필수 · 대기 조회용)</span></h2>
+      <input id="payPhone" class="phone-in" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-1234-5678" maxlength="13">
+      <p class="note">대기 번호를 잊어도 이 전화번호로 내 대기 상태를 조회할 수 있어요. 화면에는 가운데 자리가 가려져 표시됩니다.</p>
+    </div>
+    <div class="card">
       <h2>결제 수단</h2>
       <label class="pay-opt"><input type="radio" checked> 💳 모의 결제 (테스트용)</label>
       <p class="note">※ 이 서비스는 결제 기능을 실제로 구현하지 않습니다. ‘결제하기’를 누르면 결제가 완료된 것으로 처리되고 대기 번호가 발급됩니다.</p>
@@ -114,12 +127,26 @@
   <!-- 대기 번호로 조회 -->
   <section id="v-lookup" class="hidden">
     <div class="card">
-      <h2>대기 번호로 조회</h2>
-      <div class="lookup">
-        <input id="lookupInput" placeholder="예: A-001" autocomplete="off">
-        <button id="lookupBtn">조회</button>
+      <h2>내 대기 조회</h2>
+      <div class="seg" id="lookupSeg">
+        <button data-m="phone" class="on">📞 전화번호로</button>
+        <button data-m="number">🎫 대기번호로</button>
       </div>
-      <p class="muted">앱 예약은 A-, 매장 현장 등록은 B-로 시작합니다.</p>
+      <div id="lkPhone">
+        <div class="lookup">
+          <input id="lookupPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-1234-5678" maxlength="13">
+          <button id="lookupPhoneBtn">조회</button>
+        </div>
+        <p class="muted">예약할 때 입력한 전화번호로 오늘의 대기 번호를 찾습니다. 현장 손님은 등록할 때 직원에게 전화번호를 알려 준 경우 조회됩니다.</p>
+        <div id="phoneResults"></div>
+      </div>
+      <div id="lkNumber" class="hidden">
+        <div class="lookup">
+          <input id="lookupInput" placeholder="예: A-001" autocomplete="off">
+          <button id="lookupBtn">조회</button>
+        </div>
+        <p class="muted">앱 예약은 A-, 매장 현장 등록은 B-로 시작합니다.</p>
+      </div>
       <button class="back" id="lookupBack">← 빵 예약 화면으로 돌아가기</button>
     </div>
   </section>
@@ -139,6 +166,15 @@ const $ = (id) => document.getElementById(id);
 const STATUS_KO = { WAITING:'대기', CALLED:'호출', DONE:'수령 완료' };
 const STORE = Number(new URLSearchParams(location.search).get('store')) || 1;   // 지점 (기본: 본점)
 const TICKET_KEY = 'myTicket:' + STORE;
+const PHONE_KEY = 'myPhone';
+const digits = (v) => String(v || '').replace(/\D/g, '');
+const validPhone = (v) => /^01[016789]\d{7,8}$/.test(digits(v));
+function fmtPhone(v) {   // 입력하면서 010-1234-5678 형태로 자동 하이픈
+  const d = digits(v).slice(0, 11);
+  if (d.length < 4) return d;
+  if (d.length < 8) return d.slice(0, 3) + '-' + d.slice(3);
+  return d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4);
+}
 
 let breads = [];
 const cart = {};               // breadId -> qty
@@ -234,15 +270,23 @@ function goPay() {
   $('paySummary').innerHTML = items.map((b) =>
     `<div class="sum-row"><span>${b.name} × ${b.qty}</span><span>${won(b.price * b.qty)}</span></div>`).join('') +
     `<div class="sum-row total"><span>합계</span><span>${won(sum)}</span></div>`;
+  if (!$('payPhone').value) $('payPhone').value = fmtPhone(localStorage.getItem(PHONE_KEY) || '');
+  $('payPhone').classList.remove('err');
   show('pay');
 }
 async function pay() {
+  const phone = $('payPhone').value;
+  if (!validPhone(phone)) {
+    $('payPhone').classList.add('err'); $('payPhone').focus();
+    return toast('휴대전화 번호를 정확히 입력하세요. (예: 010-1234-5678)');
+  }
   const btn = $('mainBtn'); btn.disabled = true; btn.textContent = '결제 처리 중…';
   try {
     const t = await api('/api/tickets', { method:'POST', body: JSON.stringify({
       items: selected().map((b) => ({ breadId: b.id, qty: b.qty })),
-      payment: { method:'MOCK', confirmed:true }, store: STORE,
+      payment: { method:'MOCK', confirmed:true }, store: STORE, phone: digits(phone),
     }) });
+    localStorage.setItem(PHONE_KEY, digits(phone));
     myNumber = t.number; localStorage.setItem(TICKET_KEY, myNumber);
     Object.keys(cart).forEach((k) => delete cart[k]);
     show('status');
@@ -266,7 +310,7 @@ async function loadStatus() {
   $('tItems').innerHTML = t.items.map((i) => `<div class="sum-row"><span>${i.name}</span><span>${i.qty}개</span></div>`).join('') +
     `<div class="sum-row total"><span>합계</span><span>${won(t.totalPrice)}</span></div>`;
   $('tPay').textContent = (t.paymentStatus === 'PAID_MOCK' ? '결제 완료(모의)' : '매장 현장 결제') +
-    ' · ' + (t.channel === 'APP' ? '앱 예약' : '현장 등록') +
+    ' · ' + (t.channel === 'APP' ? '앱 예약' : '현장 등록') + (t.phoneMasked ? ' · 📞 ' + t.phoneMasked : '') +
     ' · 등록 ' + new Date(t.createdAt).toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit' });
   $('tRefreshed').textContent = new Date().toLocaleTimeString('ko-KR') + ' 갱신';
 }
@@ -274,8 +318,40 @@ async function loadStatus() {
 // ── 대기 번호 조회 ──
 $('goLookup').onclick = () => {
   if (view === 'lookup' || view === 'status') return show('menu');
-  $('lookupInput').value = myNumber || ''; show('lookup');
+  $('lookupInput').value = myNumber || '';
+  $('lookupPhone').value = fmtPhone(localStorage.getItem(PHONE_KEY) || '');
+  $('phoneResults').innerHTML = ''; show('lookup');
 };
+// 조회 방식 전환: 전화번호 / 대기번호
+document.querySelectorAll('#lookupSeg button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#lookupSeg button').forEach((x) => x.classList.toggle('on', x === b));
+  $('lkPhone').classList.toggle('hidden', b.dataset.m !== 'phone');
+  $('lkNumber').classList.toggle('hidden', b.dataset.m !== 'number');
+});
+['payPhone', 'lookupPhone'].forEach((id) => $(id).addEventListener('input', (e) => {
+  e.target.value = fmtPhone(e.target.value); e.target.classList.remove('err');
+}));
+function openTicket(number) {
+  myNumber = number; localStorage.setItem(TICKET_KEY, myNumber); show('status');
+}
+window.openTicket = openTicket;
+$('lookupPhoneBtn').onclick = async () => {
+  const phone = $('lookupPhone').value;
+  if (!validPhone(phone)) { $('lookupPhone').classList.add('err'); return toast('휴대전화 번호를 정확히 입력하세요. (예: 010-1234-5678)'); }
+  let list;
+  try {
+    list = await api('/api/tickets/lookup', { method:'POST', body: JSON.stringify({ phone: digits(phone), store: STORE }) });
+  } catch (e) { $('phoneResults').innerHTML = `<p class="muted" style="color:#c0392b">${e.message}</p>`; return; }
+  localStorage.setItem(PHONE_KEY, digits(phone));
+  if (list.length === 1) return openTicket(list[0].number);
+  // 오늘 여러 번 예약한 경우: 고르기
+  $('phoneResults').innerHTML = `<p class="muted" style="margin-top:12px">오늘 ${list.length}건이 있습니다. 확인할 대기 번호를 고르세요.</p>` +
+    list.map((t) => `<button class="res-item" onclick="openTicket('${t.number}')">
+      <span><b>${t.number}</b><small>${t.items.map((i) => i.name + ' ' + i.qty).join(', ')}</small></span>
+      <span class="status s-${t.status}" style="font-size:13px;padding:4px 10px">${t.statusText}${t.status === 'WAITING' ? ' · 앞 ' + t.ahead + '명' : ''}</span>
+    </button>`).join('');
+};
+$('lookupPhone').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lookupPhoneBtn').click(); });
 $('lookupBack').onclick = () => show('menu');
 api('/api/stores').then((list) => { const s = list.find((x) => x.id === STORE); if (s) $('storeLabel').textContent = s.name; }).catch(() => {});
 $('lookupBtn').onclick = () => {

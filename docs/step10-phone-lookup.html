@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>전화번호로 대기 조회</title><style>
+body{font-family:system-ui,"Malgun Gothic",sans-serif;background:#f4efe6;padding:20px;color:#2b2118}
+h2{border-left:6px solid #b5651d;padding-left:10px;margin-top:28px}.c{background:#fff;border:1px solid #e3d6c3;border-radius:12px;padding:14px;margin:10px 0}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}figure{margin:0}figcaption{font-weight:700;margin:6px 0;max-width:520px}
+.w{border:1px solid #ccc;border-radius:8px;max-width:100%}.p{width:250px;border:8px solid #222;border-radius:26px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}.ok{color:#27ae60;font-weight:800}</style></head><body>
+<h1>📞 전화번호로 대기 조회</h1>
+<div class="c"><b>동작</b>: 대기 번호 체계(A-앱 / B-현장, 001부터)는 그대로. 조회만 전화번호로도 가능.
+앱 예약은 결제 단계에서 전화번호 <b>필수</b>, 현장 손님은 직원이 <b>선택</b> 입력.
+화면·운영자 대기열·영업 종료 내역에는 <b>010-****-5678</b>처럼 가운데를 가려 표시하고, 전체 번호는 어떤 응답에도 내려가지 않음. 조회 요청은 주소에 번호가 남지 않도록 POST 사용. 지점별로 분리됨.</div>
+
+<h2>① 앱 예약: 결제 단계에서 연락처 입력</h2>
+<div class="row">
+<figure><figcaption>번호 없이 결제 누르면 안내</figcaption><img class="p" src="step10/1-pay-nophone.png"></figure>
+<figure><figcaption>입력하면 자동 하이픈</figcaption><img class="p" src="step10/2-pay-phone.png"></figure>
+<figure><figcaption>발급된 번호 A-002 (기존 방식 그대로) + 가린 전화번호</figcaption><img class="p" src="step10/3-status.png"></figure>
+</div>
+
+<h2>② 내 대기 조회: [전화번호로] / [대기번호로]</h2>
+<div class="row">
+<figure><figcaption>다른 휴대폰에서 전화번호로 조회 → 오늘 2건 목록 (앞 대기 인원 포함)</figcaption><img class="p" src="step10/4-lookup-list.png"></figure>
+<figure><figcaption>A-003 선택 → 상태 화면</figcaption><img class="p" src="step10/5-lookup-open.png"></figure>
+<figure><figcaption>등록 없는 번호</figcaption><img class="p" src="step10/6-lookup-none.png"></figure>
+<figure><figcaption>대기번호 조회도 그대로 사용 가능</figcaption><img class="p" src="step10/7-lookup-number.png"></figure>
+</div>
+
+<h2>③ 운영자: 현장 손님 전화번호(선택) · 대기열에 가린 번호 표시</h2>
+<div class="row">
+<figure><figcaption>현장 등록 카드에 전화번호 칸 (비워도 발급 가능)</figcaption><img class="w" style="width:420px" src="step10/8-admin-onsite.png"></figure>
+</div>
+<figure><figcaption>통합 대기열: 번호 아래 가린 전화번호. B-001처럼 번호를 안 알려준 현장 손님은 표시 없음</figcaption><img class="w" src="step10/9-admin-queue.png"></figure>
+
+<h2>④ 테스트 (로컬 테스트 서버)</h2>
+<div class="c"><table><tr><th>항목</th><th>결과</th></tr>
+<tr><td>앱 예약: 번호 없음·일반전화·자릿수 부족 거부, 정상 번호 → A-001 발급</td><td class="ok">✔</td></tr>
+<tr><td>현장 등록: 번호 없이 B-001, 번호 입력 B-002, 잘못된 번호 거부</td><td class="ok">✔</td></tr>
+<tr><td>같은 번호로 두 번 예약 → A-001, A-002 (번호 체계 유지), 조회 시 2건 + 앞 대기 인원</td><td class="ok">✔</td></tr>
+<tr><td>현장 손님도 전화번호로 조회, 없는 번호 404, 형식 오류 400, 다른 지점에서는 조회 안 됨</td><td class="ok">✔</td></tr>
+<tr><td>모든 응답(손님·운영자·영업 종료 내역)에 전체 전화번호가 한 번도 나오지 않음</td><td class="ok">✔</td></tr>
+<tr><td>현재 배포 버전 DB → 새 버전 이관: 기존 내역 동일, 기존 번호는 전화번호 없음, 재시작 시 재이관 없음</td><td class="ok">✔</td></tr>
+<tr><td>기존 테스트 재실행: 현장 전용 20/20, 로그인·지점 분리 24/24, 동시 요청 통과 · 화면 오류 0건</td><td class="ok">✔</td></tr>
+</table><p>합계 <b>18/18</b> + 이관·회귀 테스트 통과</p></div>
+</body></html>

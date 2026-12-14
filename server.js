@@ -20,6 +20,13 @@ class ApiError extends Error {
 
 const STATUS_KO = { WAITING: '대기', CALLED: '호출', DONE: '수령 완료' };
 
+// ── 전화번호: 숫자만 저장, 화면에는 항상 가려서(010-****-5678) 표시 ──
+function normalizePhone(v) {
+  const d = String(v || '').replace(/\D/g, '');
+  return /^01[016789]\d{7,8}$/.test(d) ? d : null;
+}
+const maskPhone = (d) => (d ? `${d.slice(0, 3)}-****-${d.slice(-4)}` : null);
+
 // ── 지점 ──
 function getStore(id) {
   const s = db.prepare('SELECT id, code, name FROM stores WHERE id = ?').get(Number(id));
@@ -106,7 +113,7 @@ function ticketDetail(t) {
     : 0;
   return {
     number: t.number, storeId: t.store_id, channel: t.channel, status: t.status, statusText: STATUS_KO[t.status],
-    paymentStatus: t.payment_status, totalPrice: t.total_price, bizDate: t.biz_date,
+    paymentStatus: t.payment_status, totalPrice: t.total_price, bizDate: t.biz_date, phoneMasked: maskPhone(t.phone),
     createdAt: t.created_at, calledAt: t.called_at, doneAt: t.done_at, ahead, items,
   };
 }
@@ -170,7 +177,7 @@ app.put('/api/admin/onsite', requireAdmin, (req, res) => {
 });
 
 // ── 대기 등록 + 예약 (두 경로 공통 처리) ──
-const createTicket = db.transaction((storeId, channel, items, payment) => {
+const createTicket = db.transaction((storeId, channel, items, payment, phone = null) => {
   if (!Array.isArray(items) || items.length === 0) throw new ApiError(400, '예약할 빵을 1개 이상 선택하세요.');
   let total = 0;
   for (const { breadId, qty } of items) {
@@ -201,8 +208,8 @@ const createTicket = db.transaction((storeId, channel, items, payment) => {
   const seq = db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE store_id = ? AND biz_date = ? AND channel = ?')
     .get(storeId, date, channel).c + 1;
   const number = `${prefix}-${String(seq).padStart(3, '0')}`;
-  const info = db.prepare(`INSERT INTO tickets (store_id, number, channel, status, payment_status, total_price, biz_date, created_at)
-    VALUES (?, ?, ?, 'WAITING', ?, ?, ?, ?)`).run(storeId, number, channel, payment, total, date, now());
+  const info = db.prepare(`INSERT INTO tickets (store_id, number, channel, status, payment_status, total_price, biz_date, created_at, phone)
+    VALUES (?, ?, ?, 'WAITING', ?, ?, ?, ?, ?)`).run(storeId, number, channel, payment, total, date, now(), phone);
   const insR = db.prepare('INSERT INTO reservations (ticket_id, bread_id, qty) VALUES (?,?,?)');
   for (const { breadId, qty } of items) insR.run(info.lastInsertRowid, breadId, Number(qty));
   return db.prepare('SELECT * FROM tickets WHERE id = ?').get(info.lastInsertRowid);
@@ -212,13 +219,33 @@ const createTicket = db.transaction((storeId, channel, items, payment) => {
 app.post('/api/tickets', (req, res) => {
   const store = customerStore(req);
   const { items, payment } = req.body;
+  // 앱 손님은 전화번호 필수 (전화번호로 대기 조회)
+  const phone = normalizePhone(req.body.phone);
+  if (!phone) throw new ApiError(400, '휴대전화 번호를 정확히 입력하세요. (예: 010-1234-5678)');
   if (!payment || payment.confirmed !== true) throw new ApiError(402, '결제(모의)가 완료되지 않았습니다.');
-  res.status(201).json(ticketDetail(createTicket(store.id, 'APP', items, 'PAID_MOCK')));
+  res.status(201).json(ticketDetail(createTicket(store.id, 'APP', items, 'PAID_MOCK', phone)));
 });
 
 // 직원 화면: 현장 손님 등록 (로그인한 지점)
 app.post('/api/admin/tickets', requireAdmin, (req, res) => {
-  res.status(201).json(ticketDetail(createTicket(req.admin.storeId, 'ONSITE', req.body.items, 'PAY_AT_COUNTER')));
+  // 현장 손님 전화번호는 선택 (입력하면 손님도 전화번호로 조회 가능)
+  let phone = null;
+  if (req.body.phone !== undefined && String(req.body.phone).trim() !== '') {
+    phone = normalizePhone(req.body.phone);
+    if (!phone) throw new ApiError(400, '휴대전화 번호 형식이 올바르지 않습니다. (예: 010-1234-5678)');
+  }
+  res.status(201).json(ticketDetail(createTicket(req.admin.storeId, 'ONSITE', req.body.items, 'PAY_AT_COUNTER', phone)));
+});
+
+// ── 손님: 전화번호로 오늘 내 대기번호 찾기 (번호가 주소·로그에 남지 않도록 POST) ──
+app.post('/api/tickets/lookup', (req, res) => {
+  const store = customerStore(req);
+  const phone = normalizePhone(req.body.phone);
+  if (!phone) throw new ApiError(400, '휴대전화 번호를 정확히 입력하세요. (예: 010-1234-5678)');
+  const rows = db.prepare('SELECT * FROM tickets WHERE store_id = ? AND biz_date = ? AND phone = ? ORDER BY id')
+    .all(store.id, today(), phone);
+  if (!rows.length) throw new ApiError(404, '오늘 이 전화번호로 등록된 대기 번호가 없습니다.');
+  res.json(rows.map(ticketDetail));
 });
 
 // ── 손님: 대기번호로 상태·내 앞 대기 인원 조회 (기본: 오늘) ──
