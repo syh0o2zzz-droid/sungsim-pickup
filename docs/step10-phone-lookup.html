@@ -30,6 +30,10 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px
 </div>
 <figure><figcaption>통합 대기열: 번호 아래 가린 전화번호. B-001처럼 번호를 안 알려준 현장 손님은 표시 없음</figcaption><img class="w" src="step10/9-admin-queue.png"></figure>
 
+<h2>⑤ 배포 서버 확인 (업데이트 후)</h2>
+<div class="c">새 버전 반영, 기존 데이터(생산·남은 수량·대기 6건) 그대로, 기존 번호는 전화번호 없음, 조회 API 동작, 전화번호 없는 예약 거부 — <b class="ok">12/12</b> (새 예약은 만들지 않고 확인)</div>
+<div class="row"><figure><figcaption>배포 서버 손님 화면: 전화번호 조회</figcaption><img class="p" src="step10/p-prod-lookup.png"></figure></div>
+
 <h2>④ 테스트 (로컬 테스트 서버)</h2>
 <div class="c"><table><tr><th>항목</th><th>결과</th></tr>
 <tr><td>앱 예약: 번호 없음·일반전화·자릿수 부족 거부, 정상 번호 → A-001 발급</td><td class="ok">✔</td></tr>
