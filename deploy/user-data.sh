@@ -4,7 +4,7 @@
 # EC2 인스턴스 시작 시 [고급 세부 정보] > [사용자 데이터]에 그대로 붙여넣기
 # 설치 로그: /var/log/sungsim-setup.log
 # ─────────────────────────────────────────────────────────────
-REPO_URL="__REPO_URL__"
+REPO_URL="https://github.com/syh0o2zzz-droid/sungsim-pickup.git"
 ADMIN_PIN="1234"            # 운영자 화면 PIN (원하면 변경)
 NODE_VER="v22.23.5"
 
