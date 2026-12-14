@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>배포 서버 업데이트 확인</title><style>
+body{font-family:system-ui,"Malgun Gothic",sans-serif;background:#f4efe6;padding:20px;color:#2b2118}
+.c{background:#fff;border:1px solid #e3d6c3;border-radius:12px;padding:14px;margin:10px 0}table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}.ok{color:#27ae60;font-weight:800}.w{width:100%;max-width:1100px;border:1px solid #ccc;border-radius:8px}
+.p{width:250px;border:8px solid #222;border-radius:26px}.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}figure{margin:0}figcaption{font-weight:700;margin:6px 0}</style></head><body>
+<h1>☁️ AWS 배포 서버 업데이트 확인 (52.63.140.105)</h1>
+<div class="c"><table><tr><th>확인 항목</th><th>결과</th></tr>
+<tr><td>새 버전 배포: 손님 화면 복귀 버튼, 운영자 아이디·비밀번호 로그인 폼</td><td class="ok">✔</td></tr>
+<tr><td>예전 PIN 방식 거부(401), 틀린 비밀번호 거부(401), 본점 계정 로그인 성공 → 🏬 성심당 본점</td><td class="ok">✔</td></tr>
+<tr><td>기존 데이터 이관: 업데이트 전 대기번호 4건 모두 존재, 이후 진행된 상태 변경·신규 2건(B-003, A-003)까지 보존</td><td class="ok">✔</td></tr>
+<tr><td>남은 수량 = 생산 − 예약 일치 (예: 튀김소보로 30 − 5 = 25, 명란바게트 5 − 5 = 0 품절)</td><td class="ok">✔</td></tr>
+<tr><td>로그아웃 후 토큰 무효</td><td class="ok">✔</td></tr></table></div>
+<div class="row">
+<figure><figcaption>운영자 로그인</figcaption><img class="w" style="max-width:640px" src="step8/1-login.png"></figure>
+</div>
+<figure><figcaption>로그인 후: 🏬 성심당 본점 · bonjeom, 기존 + 신규 대기 6건</figcaption><img class="w" src="step8/2-admin.png"></figure>
+<div class="row" style="margin-top:12px">
+<figure><figcaption>손님: 대기 조회 화면의 복귀 버튼</figcaption><img class="p" src="step8/3-lookup.png"></figure>
+<figure><figcaption>버튼 → 예약 화면</figcaption><img class="p" src="step8/4-back.png"></figure></div>
+</body></html>
