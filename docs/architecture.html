@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>성심당 빵 대기·픽업 서비스 · 시스템 구성도</title>
+<style>
+  body { margin:0; font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:#f4efe6; color:#2b2118; }
+  .wrap { max-width:1240px; margin:0 auto; padding:24px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  h2 { margin:28px 0 12px; font-size:19px; border-left:6px solid #b5651d; padding-left:10px; }
+  .sub { color:#8a7b6b; }
+  .card { background:#fff; border:1px solid #e3d6c3; border-radius:14px; padding:18px; }
+  #diagram { background:#fff; border-radius:14px; border:1px solid #e3d6c3; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid #f0e8dc; padding:9px 8px; text-align:left; vertical-align:top; }
+  th { color:#8a7b6b; font-size:13px; }
+  .url { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:16px; font-weight:700; color:#b5651d; }
+  .ok { color:#27ae60; font-weight:800; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  code { background:#f6efe4; padding:1px 6px; border-radius:5px; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🥐 성심당 빵 대기·픽업 서비스 — 시스템 구성도</h1>
+<div class="sub">AWS EC2 단일 인스턴스 · Node.js(Express) · SQLite(EBS 디스크) · 리전 ap-southeast-2(시드니)</div>
+
+<h2>제출 URL</h2>
+<div class="card">
+<table>
+  <tr><th style="width:170px">구분</th><th>URL</th><th>비고</th></tr>
+  <tr><td>📱 손님 화면</td><td class="url">http://52.63.140.105/</td><td>휴대전화 브라우저(모바일 웹)</td></tr>
+  <tr><td>🖥️ 운영자 화면</td><td class="url">http://52.63.140.105/admin.html</td><td>운영자 PIN <b>1234</b></td></tr>
+  <tr><td>💻 소스 코드</td><td class="url">https://github.com/syh0o2zzz-droid/sungsim-pickup</td><td>공개 저장소</td></tr>
+</table>
+</div>
+
+<h2>시스템 구성도</h2>
+<svg id="diagram" viewBox="0 0 1200 800" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b2118"/></marker>
+    <marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b5651d"/></marker>
+    <marker id="arG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker>
+  </defs>
+
+  <!-- ── 사용자 ── -->
+  <text x="40" y="44" font-size="15" font-weight="700" fill="#8a7b6b">사용자</text>
+  <rect x="30" y="60" width="230" height="150" rx="14" fill="#fff7ec" stroke="#b5651d" stroke-width="2"/>
+  <text x="145" y="98" font-size="30" text-anchor="middle">📱</text>
+  <text x="145" y="128" font-size="17" font-weight="800" text-anchor="middle">손님 (모바일 웹)</text>
+  <text x="145" y="152" font-size="13" text-anchor="middle" fill="#5c4a3a">빵 예약 · 모의 결제</text>
+  <text x="145" y="172" font-size="13" text-anchor="middle" fill="#5c4a3a">대기번호 A-001 발급</text>
+  <text x="145" y="192" font-size="13" text-anchor="middle" fill="#5c4a3a">상태·내 앞 인원 조회 (5초)</text>
+
+  <rect x="30" y="250" width="230" height="170" rx="14" fill="#f3eefc" stroke="#8e44ad" stroke-width="2"/>
+  <text x="145" y="288" font-size="30" text-anchor="middle">🖥️</text>
+  <text x="145" y="318" font-size="17" font-weight="800" text-anchor="middle">직원 · 운영자 (PC)</text>
+  <text x="145" y="342" font-size="13" text-anchor="middle" fill="#5c4a3a">회차 생산 수량 등록</text>
+  <text x="145" y="362" font-size="13" text-anchor="middle" fill="#5c4a3a">현장 손님 등록 → B-001</text>
+  <text x="145" y="382" font-size="13" text-anchor="middle" fill="#5c4a3a">대기→호출→수령 완료 (3초)</text>
+  <text x="145" y="402" font-size="13" text-anchor="middle" fill="#5c4a3a">영업 종료 내역 조회</text>
+
+  <rect x="30" y="460" width="230" height="76" rx="14" fill="#fff" stroke="#bbb" stroke-dasharray="6 4"/>
+  <text x="145" y="492" font-size="15" font-weight="700" text-anchor="middle" fill="#6b7280">🏪 현장 줄 선 손님</text>
+  <text x="145" y="516" font-size="13" text-anchor="middle" fill="#6b7280">직원에게 구두 주문 → B-번호</text>
+  <line x1="145" y1="460" x2="145" y2="424" stroke="#6b7280" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arG)"/>
+
+  <!-- 인터넷 -->
+  <rect x="300" y="200" width="110" height="80" rx="40" fill="#eef2f7" stroke="#6b7280"/>
+  <text x="355" y="236" font-size="22" text-anchor="middle">🌐</text>
+  <text x="355" y="262" font-size="13" font-weight="700" text-anchor="middle">인터넷</text>
+  <line x1="262" y1="140" x2="318" y2="214" stroke="#2b2118" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="262" y1="330" x2="318" y2="268" stroke="#2b2118" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- ── AWS Cloud ── -->
+  <rect x="440" y="24" width="740" height="580" rx="16" fill="#fff" stroke="#232f3e" stroke-width="2"/>
+  <rect x="440" y="24" width="150" height="30" rx="8" fill="#232f3e"/>
+  <text x="515" y="45" font-size="14" font-weight="800" fill="#ff9900" text-anchor="middle">☁ AWS Cloud</text>
+  <text x="610" y="45" font-size="13" fill="#6b7280">리전 ap-southeast-2 (시드니)</text>
+
+  <rect x="470" y="70" width="690" height="514" rx="12" fill="#f5faf5" stroke="#3f8624" stroke-dasharray="7 4" stroke-width="1.6"/>
+  <text x="486" y="92" font-size="13" font-weight="700" fill="#3f8624">VPC (기본) · 퍼블릭 서브넷 · 퍼블릭 IP 52.63.140.105</text>
+
+  <!-- 보안 그룹 -->
+  <rect x="500" y="108" width="640" height="460" rx="12" fill="none" stroke="#dd344c" stroke-width="1.6" stroke-dasharray="4 3"/>
+  <text x="516" y="128" font-size="13" font-weight="700" fill="#dd344c">보안 그룹 · 인바운드 HTTP 80 허용 (SSH 22: 관리용)</text>
+
+  <!-- EC2 -->
+  <rect x="520" y="140" width="600" height="410" rx="12" fill="#fff8ef" stroke="#ff9900" stroke-width="2.5"/>
+  <rect x="520" y="140" width="600" height="36" rx="12" fill="#ff9900"/>
+  <rect x="520" y="160" width="600" height="16" fill="#ff9900"/>
+  <text x="540" y="164" font-size="15" font-weight="800" fill="#fff">🖥 Amazon EC2 · 프리티어 인스턴스 · Amazon Linux 2023</text>
+
+  <!-- systemd -->
+  <rect x="540" y="192" width="560" height="220" rx="10" fill="#fff" stroke="#2b2118" stroke-width="1.5"/>
+  <text x="556" y="214" font-size="13" font-weight="700" fill="#5c4a3a">⚙ systemd · sungsim.service — 부팅 시 자동 시작 · 장애 시 3초 후 재시작</text>
+  <rect x="556" y="226" width="528" height="172" rx="10" fill="#f0f7ec" stroke="#3c873a" stroke-width="2"/>
+  <text x="572" y="250" font-size="16" font-weight="800" fill="#2f6b2d">Node.js 22 + Express 웹 서버 (server.js)</text>
+
+  <rect x="572" y="264" width="236" height="120" rx="8" fill="#fff" stroke="#3c873a"/>
+  <text x="690" y="286" font-size="13" font-weight="800" text-anchor="middle">정적 화면 (public/)</text>
+  <text x="586" y="310" font-size="12">• /  → 손님 index.html</text>
+  <text x="586" y="330" font-size="12">• /admin.html → 운영자</text>
+  <text x="586" y="350" font-size="12">• 결제: 모의 결제 단계</text>
+  <text x="586" y="368" font-size="12" fill="#6b7280">  (흐름만 존재, 실결제 없음)</text>
+
+  <rect x="822" y="264" width="248" height="120" rx="8" fill="#fff" stroke="#3c873a"/>
+  <text x="946" y="286" font-size="13" font-weight="800" text-anchor="middle">REST API (/api)</text>
+  <text x="836" y="308" font-size="12">• GET /breads · POST /tickets</text>
+  <text x="836" y="327" font-size="12">• GET /tickets/:번호</text>
+  <text x="836" y="346" font-size="12">• /admin/* (PIN 인증)</text>
+  <text x="836" y="365" font-size="12" fill="#6b7280">  생산·현장등록·대기열·내역</text>
+
+  <!-- DB -->
+  <line x1="820" y1="418" x2="820" y2="434" stroke="#b5651d" stroke-width="2.5"/>
+  <path d="M814 420 L820 412 L826 420 z M814 432 L820 440 L826 432 z" fill="#b5651d"/>
+  <text x="832" y="429" font-size="12" fill="#b5651d" font-weight="700">better-sqlite3 · 트랜잭션(수량 차감)</text>
+  <rect x="540" y="440" width="560" height="96" rx="10" fill="#fff" stroke="#b5651d" stroke-width="2"/>
+  <path d="M566 462 q22 -10 44 0 v44 q-22 10 -44 0 z" fill="#fbe9d2" stroke="#b5651d" stroke-width="1.5"/>
+  <ellipse cx="588" cy="462" rx="22" ry="6" fill="#fbe9d2" stroke="#b5651d" stroke-width="1.5"/>
+  <text x="626" y="466" font-size="15" font-weight="800">SQLite DB · /var/lib/sungsim/sungsim.db</text>
+  <text x="626" y="485" font-size="12">테이블: breads(빵·남은 수량) · productions(회차 생산)</text>
+  <text x="626" y="503" font-size="12">　　　 tickets(대기번호·경로·상태) · reservations(예약 빵·개수)</text>
+  <text x="626" y="524" font-size="12" fill="#6b7280">EBS 볼륨에 파일로 저장 → 재시작·재부팅 후에도 유지 (검증 완료)</text>
+
+  <!-- GitHub / 배포 -->
+  <rect x="30" y="640" width="250" height="120" rx="14" fill="#fff" stroke="#24292f" stroke-width="2"/>
+  <text x="155" y="674" font-size="16" font-weight="800" text-anchor="middle">🐙 GitHub</text>
+  <text x="155" y="698" font-size="12" text-anchor="middle">syh0o2zzz-droid/sungsim-pickup</text>
+  <text x="155" y="718" font-size="12" text-anchor="middle" fill="#6b7280">소스 코드 · 배포 스크립트</text>
+  <text x="155" y="738" font-size="12" text-anchor="middle" fill="#6b7280">(deploy/user-data.sh)</text>
+
+  <path d="M282 700 H 700 V 552" fill="none" stroke="#6b7280" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arG)"/>
+  <rect x="330" y="640" width="400" height="44" rx="8" fill="#f9fafb" stroke="#d1d5db"/>
+  <text x="530" y="658" font-size="12" font-weight="700" text-anchor="middle" fill="#374151">배포: EC2 사용자 데이터(User data) 스크립트</text>
+  <text x="530" y="676" font-size="12" text-anchor="middle" fill="#374151">Node.js 설치 → git clone → npm ci → systemd 등록</text>
+
+  <!-- 범례 / 비용 -->
+  <rect x="780" y="630" width="400" height="140" rx="12" fill="#fff" stroke="#e3d6c3"/>
+  <text x="798" y="656" font-size="14" font-weight="800">💰 비용 최소화</text>
+  <text x="798" y="680" font-size="12">• EC2 1대(프리티어)에 웹 서버 + DB 통합</text>
+  <text x="798" y="700" font-size="12">• 별도 DB 서비스(RDS) 없이 SQLite 파일 사용</text>
+  <text x="798" y="720" font-size="12">• 로드밸런서·도메인·HTTPS 인증서 미사용</text>
+  <text x="798" y="740" font-size="12" fill="#6b7280">• 실선: 서비스 요청 / 점선: 배포·현장 흐름</text>
+  <text x="798" y="758" font-size="12" fill="#6b7280">• 갱신: 손님 5초, 운영자 3초 주기 조회(폴링)</text>
+  <!-- 인터넷 → EC2 (AWS 상자 위에 그림) -->
+  <line x1="412" y1="240" x2="516" y2="240" stroke="#2b2118" stroke-width="2.5" marker-end="url(#ar)"/>
+  <rect x="418" y="214" width="76" height="18" rx="4" fill="#fff"/>
+  <text x="456" y="228" font-size="12" font-weight="800" text-anchor="middle">HTTP :80</text>
+  <rect x="414" y="248" width="86" height="16" rx="4" fill="#fff"/>
+  <text x="457" y="260" font-size="11" text-anchor="middle" fill="#6b7280">REST · JSON</text>
+</svg>
+
+<h2>필수 기능 확인 (배포 서버 기준)</h2>
+<div class="card">
+<table>
+  <tr><th>필수 기능</th><th>구현</th><th>결과</th></tr>
+  <tr><td>빵별 남은 수량·품절</td><td>운영자 생산 등록 → 남은 수량 증가, 예약 시 차감, 0이면 품절·예약 불가</td><td class="ok">✔</td></tr>
+  <tr><td>두 경로 대기 등록·예약</td><td>앱(A-번호, 모의 결제 후) / 직원 화면 현장 등록(B-번호), 빵·개수 예약 시 차감</td><td class="ok">✔</td></tr>
+  <tr><td>운영자 대기열 관리</td><td>두 경로 통합 목록(등록 순), 대기 → 호출 → 수령 완료</td><td class="ok">✔</td></tr>
+  <tr><td>손님 상태 조회</td><td>대기 번호로 현재 상태·내 앞 대기 인원 확인</td><td class="ok">✔</td></tr>
+  <tr><td>영업 종료 후 내역</td><td>날짜별 빵별 예약 수량(앱/현장) + 대기 번호별 최종 상태</td><td class="ok">✔</td></tr>
+  <tr><td>데이터 저장</td><td>SQLite(EBS) 저장, EC2 재부팅 전후 데이터 동일 확인</td><td class="ok">✔</td></tr>
+  <tr><td>결제 흐름</td><td>손님 앱에 결제(모의) 단계 존재 · 현장 손님은 '현장 결제'로 기록</td><td class="ok">✔</td></tr>
+</table>
+</div>
+
+<h2>처리 흐름</h2>
+<div class="grid">
+<div class="card"><b>📱 모바일 손님</b><br>
+① 빵 목록 조회(남은 수량) → ② 빵·개수 선택 → ③ 결제(모의) → ④ <code>POST /api/tickets</code>: 트랜잭션으로 수량 확인·차감 + 대기번호 A-xxx 발급 → ⑤ 5초마다 <code>GET /api/tickets/A-xxx</code>로 상태·앞 인원 확인 → ⑥ 호출 알림 → 매장 수령</div>
+<div class="card"><b>🏪 현장 손님 / 🖥️ 운영자</b><br>
+① 회차 생산 수량 등록 → ② 현장 손님 주문을 직원이 입력, <code>POST /api/admin/tickets</code>로 B-xxx 발급 → ③ 통합 대기열에서 호출 → 수령 완료 → ④ 영업 종료 후 <code>GET /api/admin/report</code>로 내역 조회</div>
+</div>
+</div>
+</body>
+</html>

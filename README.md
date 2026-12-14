@@ -5,6 +5,8 @@
 - 손님 화면: `/` (모바일 웹)
 - 운영자 화면: `/admin.html` (PIN 로그인, 기본 1234 — 환경변수 `ADMIN_PIN`)
 - 구성: Node.js(Express) + SQLite(파일 DB) / AWS EC2 1대 (systemd로 상시 실행)
+- 배포 URL: 손님 http://52.63.140.105/ · 운영자 http://52.63.140.105/admin.html
+- 시스템 구성도: docs/architecture.png (설명: docs/architecture.html)
 
 ## 로컬 실행
 ```
