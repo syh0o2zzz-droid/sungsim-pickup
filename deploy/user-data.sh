@@ -5,7 +5,8 @@
 # 설치 로그: /var/log/sungsim-setup.log
 # ─────────────────────────────────────────────────────────────
 REPO_URL="https://github.com/syh0o2zzz-droid/sungsim-pickup.git"
-ADMIN_PIN="1234"            # 운영자 화면 PIN (원하면 변경)
+ADMIN_USER="bonjeom"        # 본점 운영자 아이디 (최초 실행 시 생성)
+ADMIN_PASSWORD="sungsim1956" # 본점 운영자 초기 비밀번호 (원하면 변경)
 NODE_VER="v22.23.5"
 
 exec > /var/log/sungsim-setup.log 2>&1
@@ -37,7 +38,8 @@ Wants=network-online.target
 User=sungsim
 WorkingDirectory=/opt/sungsim
 Environment=PORT=80
-Environment=ADMIN_PIN=${ADMIN_PIN}
+Environment=INIT_ADMIN_USER=${ADMIN_USER}
+Environment=INIT_ADMIN_PASSWORD=${ADMIN_PASSWORD}
 Environment=DB_PATH=/var/lib/sungsim/sungsim.db
 StateDirectory=sungsim
 AmbientCapabilities=CAP_NET_BIND_SERVICE

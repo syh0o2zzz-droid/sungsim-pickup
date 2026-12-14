@@ -1,13 +1,14 @@
 const express = require('express');
 const path = require('path');
-const db = require('./db');
+const crypto = require('crypto');
+const { db, verifyPassword } = require('./db');
 
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 const PORT = process.env.PORT || 3000;
+const SESSION_HOURS = 12;
 
 // 한국 시간 기준 영업일(YYYY-MM-DD)과 현재 시각
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
@@ -17,75 +18,135 @@ class ApiError extends Error {
   constructor(status, msg) { super(msg); this.status = status; }
 }
 
-// 운영자 인증: 헤더 x-admin-pin
+const STATUS_KO = { WAITING: '대기', CALLED: '호출', DONE: '수령 완료' };
+
+// ── 지점 ──
+function getStore(id) {
+  const s = db.prepare('SELECT id, code, name FROM stores WHERE id = ?').get(Number(id));
+  if (!s) throw new ApiError(404, '지점을 찾을 수 없습니다.');
+  return s;
+}
+// 손님 요청의 지점: ?store= 또는 body.store (현재는 본점 1곳만 운영, 기본값 1)
+const customerStore = (req) => getStore(req.query.store || (req.body && req.body.store) || 1);
+
+app.get('/api/stores', (req, res) => {
+  res.json(db.prepare('SELECT id, code, name FROM stores ORDER BY id').all());
+});
+
+// ── 운영자 로그인 (지점별 계정: 아이디 + 비밀번호) ──
+const fails = new Map(); // 아이디별 연속 실패 횟수 → 5회 실패 시 5분 잠금
+app.post('/api/admin/login', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const f = fails.get(username);
+  if (f && f.count >= 5 && Date.now() - f.at < 5 * 60 * 1000) {
+    throw new ApiError(429, '로그인 실패가 5회를 넘었습니다. 5분 후 다시 시도하세요.');
+  }
+  const u = db.prepare(`SELECT u.*, s.name AS store_name, s.code AS store_code FROM admin_users u
+    JOIN stores s ON s.id = u.store_id WHERE u.username = ?`).get(username);
+  if (!u || !verifyPassword(password, u.password_salt, u.password_hash)) {
+    fails.set(username, { count: (f && Date.now() - f.at < 5 * 60 * 1000 ? f.count : 0) + 1, at: Date.now() });
+    throw new ApiError(401, '아이디 또는 비밀번호가 올바르지 않습니다.');
+  }
+  fails.delete(username);
+  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now());
+  const token = crypto.randomBytes(32).toString('hex');
+  const expires = new Date(Date.now() + SESSION_HOURS * 3600 * 1000).toISOString();
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, u.id, expires);
+  res.json({ token, expiresAt: expires, username: u.username, store: { id: u.store_id, code: u.store_code, name: u.store_name } });
+});
+
+// 운영자 인증: Authorization: Bearer <토큰> → req.admin = { 계정, 지점 }
 function requireAdmin(req, res, next) {
-  if (req.get('x-admin-pin') !== ADMIN_PIN) return res.status(401).json({ error: '운영자 PIN이 올바르지 않습니다.' });
+  const token = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const row = token && db.prepare(`SELECT u.id AS userId, u.username, s.id AS storeId, s.name AS storeName, s.code AS storeCode
+    FROM sessions x JOIN admin_users u ON u.id = x.user_id JOIN stores s ON s.id = u.store_id
+    WHERE x.token = ? AND x.expires_at > ?`).get(token, now());
+  if (!row) return res.status(401).json({ error: '로그인이 필요합니다.' });
+  req.admin = row; req.token = token;
   next();
 }
 
-const STATUS_KO = { WAITING: '대기', CALLED: '호출', DONE: '수령 완료' };
+app.get('/api/admin/me', requireAdmin, (req, res) => res.json(req.admin));
+app.post('/api/admin/logout', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token);
+  res.json({ ok: true });
+});
+
+// ── 공통 ──
+function breadList(storeId) {
+  return db.prepare(`SELECT b.id, b.name, b.price, st.remaining FROM breads b
+    JOIN store_stock st ON st.bread_id = b.id AND st.store_id = ? ORDER BY b.id`).all(storeId)
+    .map((b) => ({ ...b, soldOut: b.remaining <= 0 }));
+}
 
 function ticketDetail(t) {
   const items = db.prepare(`
     SELECT b.id AS breadId, b.name, r.qty FROM reservations r JOIN breads b ON b.id = r.bread_id
     WHERE r.ticket_id = ? ORDER BY b.id`).all(t.id);
-  // 내 앞 대기 인원: 같은 날, 나보다 먼저 등록되었고 아직 수령하지 않은(대기·호출) 손님 수
+  // 내 앞 대기 인원: 같은 지점·같은 날, 나보다 먼저 등록되었고 아직 수령하지 않은(대기·호출) 손님 수
   const ahead = t.status === 'WAITING'
     ? db.prepare(`SELECT COUNT(*) AS c FROM tickets
-        WHERE biz_date = ? AND id < ? AND status IN ('WAITING','CALLED')`).get(t.biz_date, t.id).c
+        WHERE store_id = ? AND biz_date = ? AND id < ? AND status IN ('WAITING','CALLED')`).get(t.store_id, t.biz_date, t.id).c
     : 0;
   return {
-    number: t.number, channel: t.channel, status: t.status, statusText: STATUS_KO[t.status],
+    number: t.number, storeId: t.store_id, channel: t.channel, status: t.status, statusText: STATUS_KO[t.status],
     paymentStatus: t.payment_status, totalPrice: t.total_price, bizDate: t.biz_date,
     createdAt: t.created_at, calledAt: t.called_at, doneAt: t.done_at, ahead, items,
   };
 }
 
-// ── 빵 목록 (손님·운영자 공통): 남은 수량과 품절 여부 ──
-app.get('/api/breads', (req, res) => {
-  const rows = db.prepare('SELECT id, name, price, remaining FROM breads ORDER BY id').all();
-  res.json(rows.map((b) => ({ ...b, soldOut: b.remaining <= 0 })));
-});
+const findTicket = (storeId, date, number) => {
+  const t = db.prepare('SELECT * FROM tickets WHERE store_id = ? AND biz_date = ? AND number = ?')
+    .get(storeId, date, String(number).toUpperCase());
+  if (!t) throw new ApiError(404, '해당 대기 번호를 찾을 수 없습니다.');
+  return t;
+};
 
-// ── 운영자: 이번 회차 생산 수량 등록 (남은 수량에 더함) ──
+// ── 빵 목록 (손님): 지점별 남은 수량과 품절 여부 ──
+app.get('/api/breads', (req, res) => res.json(breadList(customerStore(req).id)));
+app.get('/api/admin/breads', requireAdmin, (req, res) => res.json(breadList(req.admin.storeId)));
+
+// ── 운영자: 이번 회차 생산 수량 등록 (내 지점 남은 수량에 더함) ──
 app.post('/api/admin/production', requireAdmin, (req, res) => {
+  const storeId = req.admin.storeId;
   const list = Array.isArray(req.body.items) ? req.body.items : [req.body];
-  const tx = db.transaction(() => {
+  db.transaction(() => {
     for (const { breadId, qty } of list) {
       const n = Number(qty);
       if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, '생산 수량은 1 이상의 정수여야 합니다.');
-      const r = db.prepare('UPDATE breads SET remaining = remaining + ? WHERE id = ?').run(n, breadId);
+      const r = db.prepare('UPDATE store_stock SET remaining = remaining + ? WHERE store_id = ? AND bread_id = ?').run(n, storeId, breadId);
       if (r.changes === 0) throw new ApiError(404, `빵(${breadId})을 찾을 수 없습니다.`);
-      db.prepare('INSERT INTO productions (bread_id, qty, biz_date, created_at) VALUES (?,?,?,?)')
-        .run(breadId, n, today(), now());
+      db.prepare('INSERT INTO productions (store_id, bread_id, qty, biz_date, created_at) VALUES (?,?,?,?,?)')
+        .run(storeId, breadId, n, today(), now());
     }
-  });
-  tx();
-  res.json(db.prepare('SELECT id, name, remaining FROM breads ORDER BY id').all());
+  })();
+  res.json(breadList(storeId));
 });
 
 // ── 대기 등록 + 예약 (두 경로 공통 처리) ──
-// 앱 손님: 모의 결제 후 등록 / 현장 손님: 직원이 등록(현장 결제)
-const createTicket = db.transaction((channel, items, payment) => {
+const createTicket = db.transaction((storeId, channel, items, payment) => {
   if (!Array.isArray(items) || items.length === 0) throw new ApiError(400, '예약할 빵을 1개 이상 선택하세요.');
   let total = 0;
   for (const { breadId, qty } of items) {
     const n = Number(qty);
     if (!Number.isInteger(n) || n <= 0) throw new ApiError(400, '수량은 1 이상의 정수여야 합니다.');
-    const b = db.prepare('SELECT * FROM breads WHERE id = ?').get(breadId);
+    const b = db.prepare(`SELECT b.name, b.price, st.remaining FROM breads b
+      JOIN store_stock st ON st.bread_id = b.id AND st.store_id = ? WHERE b.id = ?`).get(storeId, breadId);
     if (!b) throw new ApiError(404, `빵(${breadId})을 찾을 수 없습니다.`);
     if (b.remaining <= 0) throw new ApiError(409, `${b.name}은(는) 품절입니다.`);
     if (b.remaining < n) throw new ApiError(409, `${b.name}의 남은 수량(${b.remaining}개)이 부족합니다.`);
     // 남은 수량에서 차감 (트랜잭션 안에서 처리하므로 동시 요청에도 음수가 되지 않음)
-    db.prepare('UPDATE breads SET remaining = remaining - ? WHERE id = ?').run(n, breadId);
+    db.prepare('UPDATE store_stock SET remaining = remaining - ? WHERE store_id = ? AND bread_id = ?').run(n, storeId, breadId);
     total += b.price * n;
   }
   const date = today();
   const prefix = channel === 'APP' ? 'A' : 'B';
-  const seq = db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE biz_date = ? AND channel = ?').get(date, channel).c + 1;
+  const seq = db.prepare('SELECT COUNT(*) AS c FROM tickets WHERE store_id = ? AND biz_date = ? AND channel = ?')
+    .get(storeId, date, channel).c + 1;
   const number = `${prefix}-${String(seq).padStart(3, '0')}`;
-  const info = db.prepare(`INSERT INTO tickets (number, channel, status, payment_status, total_price, biz_date, created_at)
-    VALUES (?, ?, 'WAITING', ?, ?, ?, ?)`).run(number, channel, payment, total, date, now());
+  const info = db.prepare(`INSERT INTO tickets (store_id, number, channel, status, payment_status, total_price, biz_date, created_at)
+    VALUES (?, ?, ?, 'WAITING', ?, ?, ?, ?)`).run(storeId, number, channel, payment, total, date, now());
   const insR = db.prepare('INSERT INTO reservations (ticket_id, bread_id, qty) VALUES (?,?,?)');
   for (const { breadId, qty } of items) insR.run(info.lastInsertRowid, breadId, Number(qty));
   return db.prepare('SELECT * FROM tickets WHERE id = ?').get(info.lastInsertRowid);
@@ -93,41 +154,34 @@ const createTicket = db.transaction((channel, items, payment) => {
 
 // 손님 앱: 결제(모의)를 거쳐 대기번호 발급
 app.post('/api/tickets', (req, res) => {
+  const store = customerStore(req);
   const { items, payment } = req.body;
-  if (!payment || payment.confirmed !== true) {
-    throw new ApiError(402, '결제(모의)가 완료되지 않았습니다.');
-  }
-  const t = createTicket('APP', items, 'PAID_MOCK');
-  res.status(201).json(ticketDetail(t));
+  if (!payment || payment.confirmed !== true) throw new ApiError(402, '결제(모의)가 완료되지 않았습니다.');
+  res.status(201).json(ticketDetail(createTicket(store.id, 'APP', items, 'PAID_MOCK')));
 });
 
-// 직원 화면: 현장 손님 등록
+// 직원 화면: 현장 손님 등록 (로그인한 지점)
 app.post('/api/admin/tickets', requireAdmin, (req, res) => {
-  const t = createTicket('ONSITE', req.body.items, 'PAY_AT_COUNTER');
-  res.status(201).json(ticketDetail(t));
+  res.status(201).json(ticketDetail(createTicket(req.admin.storeId, 'ONSITE', req.body.items, 'PAY_AT_COUNTER')));
 });
 
 // ── 손님: 대기번호로 상태·내 앞 대기 인원 조회 (기본: 오늘) ──
 app.get('/api/tickets/:number', (req, res) => {
-  const date = req.query.date || today();
-  const t = db.prepare('SELECT * FROM tickets WHERE biz_date = ? AND number = ?').get(date, req.params.number.toUpperCase());
-  if (!t) throw new ApiError(404, '해당 대기 번호를 찾을 수 없습니다.');
-  res.json(ticketDetail(t));
+  const store = customerStore(req);
+  res.json(ticketDetail(findTicket(store.id, req.query.date || today(), req.params.number)));
 });
 
-// ── 운영자: 두 경로 통합 대기열 (등록 순서) ──
+// ── 운영자: 두 경로 통합 대기열 (등록 순서, 내 지점) ──
 app.get('/api/admin/queue', requireAdmin, (req, res) => {
-  const date = req.query.date || today();
-  const rows = db.prepare('SELECT * FROM tickets WHERE biz_date = ? ORDER BY id').all(date);
+  const rows = db.prepare('SELECT * FROM tickets WHERE store_id = ? AND biz_date = ? ORDER BY id')
+    .all(req.admin.storeId, req.query.date || today());
   res.json(rows.map(ticketDetail));
 });
 
 // ── 운영자: 상태 변경 대기 → 호출 → 수령 완료 ──
 const NEXT = { WAITING: 'CALLED', CALLED: 'DONE' };
 app.patch('/api/admin/tickets/:number', requireAdmin, (req, res) => {
-  const date = req.query.date || today();
-  const t = db.prepare('SELECT * FROM tickets WHERE biz_date = ? AND number = ?').get(date, req.params.number.toUpperCase());
-  if (!t) throw new ApiError(404, '해당 대기 번호를 찾을 수 없습니다.');
+  const t = findTicket(req.admin.storeId, req.query.date || today(), req.params.number);
   const to = req.body.status;
   if (NEXT[t.status] !== to) throw new ApiError(400, `${STATUS_KO[t.status]} 상태에서 ${STATUS_KO[to] || to}(으)로 바꿀 수 없습니다.`);
   const col = to === 'CALLED' ? 'called_at' : 'done_at';
@@ -135,34 +189,36 @@ app.patch('/api/admin/tickets/:number', requireAdmin, (req, res) => {
   res.json(ticketDetail(db.prepare('SELECT * FROM tickets WHERE id = ?').get(t.id)));
 });
 
-// ── 운영자: 영업 종료 후 내역 (빵별 예약 수량 + 대기번호별 최종 상태) ──
+// ── 운영자: 영업 종료 후 내역 (빵별 예약 수량 + 대기번호별 최종 상태, 내 지점) ──
 app.get('/api/admin/report', requireAdmin, (req, res) => {
   const date = req.query.date || today();
+  const s = req.admin.storeId;
   const breads = db.prepare(`
     SELECT b.id, b.name,
-      COALESCE((SELECT SUM(p.qty) FROM productions p WHERE p.bread_id = b.id AND p.biz_date = @d), 0) AS produced,
+      COALESCE((SELECT SUM(p.qty) FROM productions p WHERE p.bread_id = b.id AND p.store_id = @s AND p.biz_date = @d), 0) AS produced,
       COALESCE(SUM(CASE WHEN t.channel = 'APP' THEN r.qty END), 0) AS reservedApp,
       COALESCE(SUM(CASE WHEN t.channel = 'ONSITE' THEN r.qty END), 0) AS reservedOnsite,
       COALESCE(SUM(r.qty), 0) AS reservedTotal,
-      b.remaining
+      st.remaining
     FROM breads b
+    JOIN store_stock st ON st.bread_id = b.id AND st.store_id = @s
     LEFT JOIN reservations r ON r.bread_id = b.id
-      AND r.ticket_id IN (SELECT id FROM tickets WHERE biz_date = @d)
+      AND r.ticket_id IN (SELECT id FROM tickets WHERE store_id = @s AND biz_date = @d)
     LEFT JOIN tickets t ON t.id = r.ticket_id
-    GROUP BY b.id ORDER BY b.id`).all({ d: date });
-  const tickets = db.prepare('SELECT * FROM tickets WHERE biz_date = ? ORDER BY id').all(date).map(ticketDetail);
+    GROUP BY b.id ORDER BY b.id`).all({ s, d: date });
+  const tickets = db.prepare('SELECT * FROM tickets WHERE store_id = ? AND biz_date = ? ORDER BY id').all(s, date).map(ticketDetail);
   const summary = { total: tickets.length, waiting: 0, called: 0, done: 0 };
   tickets.forEach((t) => { summary[t.status.toLowerCase()]++; });
-  res.json({ date, breads, summary, tickets });
+  res.json({ date, store: { id: s, name: req.admin.storeName }, breads, summary, tickets });
 });
 
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 
 // 에러 처리
 app.use((err, req, res, next) => {
-  const status = err.status || 500;
+  const status = err.status || (err.type === 'entity.parse.failed' ? 400 : 500);
   if (status === 500) console.error(err);
-  res.status(status).json({ error: err.message || '서버 오류' });
+  res.status(status).json({ error: status === 500 ? '서버 오류' : err.message });
 });
 
 app.listen(PORT, () => console.log(`성심당 대기·픽업 서버 실행: http://localhost:${PORT}`));

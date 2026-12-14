@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>추가 개선: 지점 계정 로그인 · 예약 화면 복귀</title><style>
+body{font-family:system-ui,"Malgun Gothic",sans-serif;background:#f4efe6;padding:20px;color:#2b2118}
+h2{border-left:6px solid #b5651d;padding-left:10px;margin-top:28px}.c{background:#fff;border:1px solid #e3d6c3;border-radius:12px;padding:14px;margin:10px 0}
+.w{width:100%;max-width:1100px;border:1px solid #ccc;border-radius:8px}.p{width:250px;border:8px solid #222;border-radius:26px}
+.row{display:flex;gap:16px;flex-wrap:wrap}figure{margin:0}figcaption{font-weight:700;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}.ok{color:#27ae60;font-weight:800}</style></head><body>
+<h1>🥐 추가 개선: 지점별 운영자 계정 로그인 · 예약 화면 복귀 버튼</h1>
+
+<h2>① 지점별 운영자 계정 (다지점 확장 대비, 현재는 본점만 운영)</h2>
+<div class="row">
+<figure><figcaption>로그인 화면 (틀린 비밀번호 → 안내)</figcaption><img class="w" style="max-width:700px" src="step7/1-login-fail.png"></figure>
+</div>
+<figure><figcaption>로그인 후: 상단에 지점(🏬 성심당 본점)·계정 표시, 내 지점 데이터만 표시</figcaption><img class="w" src="step7/2-admin.png"></figure>
+<div class="c"><b>구조</b>: stores(지점) – admin_users(지점별 계정, 비밀번호 scrypt 해시) – sessions(로그인 토큰, 12시간, 재시작 후 유지) – store_stock(지점별 남은 수량).
+tickets·productions에 store_id 추가 → 대기번호·재고·내역이 지점별로 분리. 새 지점은 <code>scripts/add-account.js</code>로 지점·계정만 추가하면 운영 가능.</div>
+<div class="c"><b>테스트 24/24 통과</b> (임시 2번 지점 'DCC점'을 테스트 DB에만 만들어 검증)
+<table><tr><th>항목</th><th>결과</th></tr>
+<tr><td>틀린 비밀번호·없는 아이디·토큰 없음·가짜 토큰 → 거부(401)</td><td class="ok">✔</td></tr>
+<tr><td>지점별 재고 분리 (본점 10개 / DCC 3개), 지점별 대기번호 (각각 A-001부터)</td><td class="ok">✔</td></tr>
+<tr><td>DCC 계정으로 본점 대기번호 호출 시도 → 거부(404)</td><td class="ok">✔</td></tr>
+<tr><td>영업 종료 내역은 로그인한 지점만 집계</td><td class="ok">✔</td></tr>
+<tr><td>서버 재시작 후 로그인 유지 / 로그아웃 후 토큰 무효</td><td class="ok">✔</td></tr>
+<tr><td>비밀번호 5회 실패 → 5분 잠금(429), 다른 계정은 영향 없음</td><td class="ok">✔</td></tr>
+<tr><td>기존 DB 자동 이관: 이관 전후 내역 동일, 외래키 검사 이상 없음, 재시작 시 재이관 없음</td><td class="ok">✔</td></tr>
+</table></div>
+
+<h2>② 손님 앱: 조회 화면 → 예약 화면 복귀</h2>
+<div class="row">
+<figure><figcaption>상태 화면: 헤더 [🥐 빵 예약하기] + 하단 [← 빵 예약 화면으로]</figcaption><img class="p" src="step7/3-status.png"></figure>
+<figure><figcaption>조회 화면: [← 빵 예약 화면으로 돌아가기]</figcaption><img class="p" src="step7/4-lookup.png"></figure>
+<figure><figcaption>버튼을 누르면 예약 화면으로 복귀</figcaption><img class="p" src="step7/5-back-to-menu.png"></figure>
+</div>
+</body></html>

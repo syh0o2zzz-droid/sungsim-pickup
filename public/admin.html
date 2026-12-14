@@ -50,7 +50,9 @@
   .stat b { display:block; font-size:28px; }
   .muted { color:var(--muted); font-size:13px; }
   .login { max-width:340px; margin:12vh auto; }
-  .login input { width:100%; padding:12px; font-size:18px; border:1px solid var(--line); border-radius:8px; margin:8px 0; letter-spacing:4px; }
+  .login input { width:100%; padding:12px; font-size:16px; border:1px solid var(--line); border-radius:8px; margin:4px 0 10px; }
+  .login-err { color:#c0392b; font-size:13px; min-height:18px; font-weight:600; }
+  .store-badge { background:var(--brand); color:#fff; border-radius:6px; padding:4px 10px; font-weight:700; font-size:13px; }
   .toast { position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:10px; color:#fff; z-index:20; font-weight:600; }
   .toast.err { background:#c0392b; } .toast.ok { background:#27ae60; }
   .bar { height:8px; border-radius:4px; background:#f0e8dc; overflow:hidden; min-width:80px; }
@@ -62,9 +64,13 @@
 
 <!-- 로그인 -->
 <div id="loginView" class="card login hidden">
-  <h2>🥐 운영자 로그인</h2>
-  <p class="muted">운영자 PIN을 입력하세요.</p>
-  <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN">
+  <h2>🥐 성심당 픽업 · 지점 운영자 로그인</h2>
+  <p class="muted">지점별로 발급된 운영자 계정으로 로그인하세요.</p>
+  <label class="muted" for="userInput">아이디</label>
+  <input id="userInput" autocomplete="username" placeholder="지점 계정 아이디">
+  <label class="muted" for="pwInput">비밀번호</label>
+  <input id="pwInput" type="password" autocomplete="current-password" placeholder="비밀번호">
+  <div id="loginErr" class="login-err"></div>
   <button class="btn block" id="loginBtn">로그인</button>
 </div>
 
@@ -75,7 +81,7 @@
     <button data-tab="ops" class="on">매장 운영</button>
     <button data-tab="report">영업 종료 내역</button>
   </nav>
-  <div class="right"><span id="clock"></span><button id="logout">로그아웃</button></div>
+  <div class="right"><span class="store-badge" id="storeName"></span><span id="userName"></span><span id="clock"></span><button id="logout">로그아웃</button></div>
 </header>
 
 <main>
@@ -142,7 +148,8 @@ const SRC = { APP:'📱 앱', ONSITE:'🏪 현장' };
 const PAY = { PAID_MOCK:'결제완료(모의)', PAY_AT_COUNTER:'현장결제' };
 const STATUS_KO = { WAITING:'대기', CALLED:'호출', DONE:'수령 완료' };
 
-let pin = sessionStorage.getItem('adminPin');
+let token = sessionStorage.getItem('adminToken');
+let me = JSON.parse(sessionStorage.getItem('adminMe') || 'null');
 let breads = [], queue = [], filter = 'ACTIVE', timer = null;
 const onsite = {};
 
@@ -153,35 +160,45 @@ function toast(msg, ok) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 2500);
 }
 async function api(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { 'content-type':'application/json', 'x-admin-pin': pin } });
+  const res = await fetch(url, { ...opts, headers: { 'content-type':'application/json', authorization: 'Bearer ' + token } });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { logout(); throw new Error(data.error); }
+  if (res.status === 401) { logout(true); throw new Error(data.error); }
   if (!res.ok) throw new Error(data.error || '요청 실패');
   return data;
 }
 
 // ── 로그인 ──
 async function login() {
-  pin = $('pinInput').value.trim();
-  try { await api('/api/admin/queue'); } catch (e) { return toast('PIN이 올바르지 않습니다.'); }
-  sessionStorage.setItem('adminPin', pin); start();
+  $('loginErr').textContent = '';
+  const res = await fetch('/api/admin/login', { method:'POST', headers: { 'content-type':'application/json' },
+    body: JSON.stringify({ username: $('userInput').value.trim(), password: $('pwInput').value }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { $('loginErr').textContent = data.error || '로그인 실패'; return; }
+  token = data.token; me = { username: data.username, store: data.store };
+  sessionStorage.setItem('adminToken', token); sessionStorage.setItem('adminMe', JSON.stringify(me));
+  $('pwInput').value = ''; start();
 }
-function logout() {
-  sessionStorage.removeItem('adminPin'); pin = null; clearInterval(timer);
-  $('app').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('pinInput').value = '';
+async function logout(expired) {
+  if (token && expired !== true) fetch('/api/admin/logout', { method:'POST', headers: { authorization: 'Bearer ' + token } }).catch(() => {});
+  sessionStorage.removeItem('adminToken'); sessionStorage.removeItem('adminMe'); token = null; me = null; clearInterval(timer);
+  $('app').classList.add('hidden'); $('loginView').classList.remove('hidden');
+  if (expired === true) $('loginErr').textContent = '로그인이 만료되었습니다. 다시 로그인하세요.';
 }
 $('loginBtn').onclick = login;
-$('pinInput').onkeydown = (e) => { if (e.key === 'Enter') login(); };
-$('logout').onclick = logout;
+$('pwInput').onkeydown = (e) => { if (e.key === 'Enter') login(); };
+$('userInput').onkeydown = (e) => { if (e.key === 'Enter') $('pwInput').focus(); };
+$('logout').onclick = () => logout();
 
 function start() {
   $('loginView').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('storeName').textContent = '🏬 ' + me.store.name; $('userName').textContent = me.username;
+  document.title = '운영자 · ' + me.store.name;
   refresh(); clearInterval(timer); timer = setInterval(refresh, 3000);
 }
 async function refresh() {
   $('clock').textContent = new Date().toLocaleString('ko-KR');
   try {
-    [breads, queue] = await Promise.all([api('/api/breads'), api('/api/admin/queue')]);
+    [breads, queue] = await Promise.all([api('/api/admin/breads'), api('/api/admin/queue')]);
   } catch (e) { return; }
   renderProd(); renderOnsite(false); renderQueue(); renderStats();
 }
@@ -301,7 +318,7 @@ async function loadReport() {
       <div class="stat">호출(미수령)<b style="color:#e67e22">${r.summary.called}</b></div>
       <div class="stat">대기(미수령)<b style="color:#7f8c8d">${r.summary.waiting}</b></div>
     </div>
-    <div class="card"><h2>🍞 빵별 예약 수량 <span class="muted">${r.date}</span></h2>
+    <div class="card"><h2>🍞 빵별 예약 수량 <span class="muted">${r.store.name} · ${r.date}</span></h2>
       <table><thead><tr><th>빵</th><th class="num">생산</th><th class="num">앱 예약</th><th class="num">현장 예약</th><th class="num">예약 합계</th><th></th><th class="num">남은 수량</th></tr></thead>
       <tbody>${r.breads.map((b) => `<tr><td>${b.name}</td><td class="num">${b.produced}</td><td class="num">${b.reservedApp}</td>
         <td class="num">${b.reservedOnsite}</td><td class="num"><b>${b.reservedTotal}</b></td>
@@ -319,7 +336,7 @@ async function loadReport() {
         : '<tr><td colspan="9" class="muted" style="text-align:center">내역이 없습니다.</td></tr>'}</tbody></table></div>`;
 }
 
-if (pin) start(); else $('loginView').classList.remove('hidden');
+if (token && me) start(); else $('loginView').classList.remove('hidden');
 </script>
 </body>
 </html>
