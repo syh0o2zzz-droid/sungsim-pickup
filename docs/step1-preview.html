@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>1단계 · 예상도</title>
+<style>
+body{font-family:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4efe6;margin:0;padding:24px;color:#2b2118}
+h1{margin:0 0 4px}h2{margin:32px 0 12px;border-left:6px solid #b5651d;padding-left:10px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.step{background:#fff;border-radius:10px;padding:12px;border:1px solid #e3d6c3}.step b{color:#b5651d}
+.step.now{outline:3px solid #b5651d}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.phone{width:300px;background:#fff;border:10px solid #222;border-radius:34px;padding:14px;box-shadow:0 8px 24px #0002}
+.phone h3,.admin h3{margin:4px 0 10px}
+.bread{display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid #eee}
+.bread small{color:#777}.sold{opacity:.45}.tag{background:#c0392b;color:#fff;border-radius:6px;padding:2px 6px;font-size:12px}
+.qty{display:flex;gap:4px;align-items:center}.qty span{border:1px solid #ccc;border-radius:6px;padding:0 7px}
+.btn{display:block;text-align:center;background:#b5651d;color:#fff;border-radius:10px;padding:10px;margin-top:10px;font-weight:600}
+.btn.gray{background:#888}
+.ticket{text-align:center;background:#fff7ec;border:2px dashed #b5651d;border-radius:12px;padding:12px;margin-top:10px}
+.ticket .n{font-size:44px;font-weight:800;color:#b5651d}
+.admin{flex:1;min-width:560px;background:#fff;border-radius:12px;padding:16px;border:1px solid #e3d6c3}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid #eee;padding:6px;text-align:left}
+.st{border-radius:6px;padding:2px 8px;font-size:12px;color:#fff}.w{background:#7f8c8d}.c{background:#e67e22}.d{background:#27ae60}
+.src{font-size:12px;border:1px solid #ccc;border-radius:6px;padding:1px 6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.box{border:1px solid #eee;border-radius:10px;padding:10px}
+input{width:50px}
+.arch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:600}
+.node{background:#fff;border:2px solid #b5651d;border-radius:10px;padding:12px 14px;text-align:center}
+.node small{display:block;font-weight:400;color:#666}.arr{font-size:26px;color:#b5651d}
+.cloud{border:2px dashed #4285f4;border-radius:14px;padding:14px;display:flex;gap:10px;align-items:center}
+</style></head><body>
+<h1>🥐 성심당 빵 대기·픽업 서비스 — 1단계: 예상도</h1>
+<div>정적 목업입니다(버튼은 동작하지 않음). 실제 기능은 2단계부터 구현합니다.</div>
+
+<h2>진행 단계</h2>
+<div class="steps">
+ <div class="step now"><b>1단계</b> 화면 예상도 + 시스템 구성도 초안 (지금)</div>
+ <div class="step"><b>2단계</b> 백엔드 API + DB (빵/수량/대기/예약 저장, 품절·차감 로직)</div>
+ <div class="step"><b>3단계</b> 손님 모바일 웹 (빵 선택 → 결제(가상) → 대기번호 → 상태조회)</div>
+ <div class="step"><b>4단계</b> 운영자 화면 (생산수량 등록, 현장 등록, 대기열 상태변경, 마감 내역)</div>
+ <div class="step"><b>5단계</b> 클라우드 배포 + 재시작 후 데이터 유지 확인</div>
+ <div class="step"><b>6단계</b> 최종 시스템 구성도 + 제출용 URL 정리</div>
+</div>
+
+<h2>화면 ① 손님 앱 (휴대전화 브라우저)</h2>
+<div class="row">
+ <div class="phone"><h3>빵 고르기</h3>
+  <div class="bread"><div>튀김소보로<br><small>남은 수량 42개</small></div><div class="qty"><span>−</span>2<span>+</span></div></div>
+  <div class="bread"><div>판타롱부추빵<br><small>남은 수량 15개</small></div><div class="qty"><span>−</span>1<span>+</span></div></div>
+  <div class="bread sold"><div>명란바게트<br><small>남은 수량 0개</small></div><span class="tag">품절</span></div>
+  <div class="bread"><div>보문산메아리<br><small>남은 수량 8개</small></div><div class="qty"><span>−</span>0<span>+</span></div></div>
+  <div class="bread"><div>작은메아리<br><small>남은 수량 20개</small></div><div class="qty"><span>−</span>0<span>+</span></div></div>
+  <div class="btn">예약하고 결제하기 (3개)</div>
+ </div>
+ <div class="phone"><h3>결제 (가상)</h3>
+  <div class="box">튀김소보로 ×2<br>판타롱부추빵 ×1<br><b>합계 6,600원</b></div>
+  <div class="box" style="margin-top:8px;color:#777">※ 실제 결제는 구현하지 않음<br>‘결제 완료’로 처리 후 다음 단계 진행</div>
+  <div class="btn">결제하기 (모의)</div><div class="btn gray">취소</div>
+ </div>
+ <div class="phone"><h3>내 대기 상태</h3>
+  <div class="ticket">대기 번호<div class="n">A-017</div>
+   상태: <span class="st w">대기</span><br><br>내 앞 대기 <b>5명</b></div>
+  <div class="box" style="margin-top:10px">예약: 튀김소보로 2, 판타롱부추빵 1</div>
+  <div class="btn gray">새로고침 (자동 5초)</div>
+  <div style="font-size:12px;color:#777;margin-top:8px">대기번호로 조회: [ A-017 ] [조회]</div>
+ </div>
+</div>
+
+<h2>화면 ② 운영자(직원) 화면 (PC/태블릿)</h2>
+<div class="admin"><h3>운영자 대시보드</h3>
+ <div class="grid2">
+  <div class="box"><b>이번 회차 생산 수량 등록</b>
+   <table><tr><th>빵</th><th>남음</th><th>생산 추가</th></tr>
+   <tr><td>튀김소보로</td><td>42</td><td><input value="50"> [등록]</td></tr>
+   <tr><td>명란바게트</td><td><span class="tag">품절</span></td><td><input value="20"> [등록]</td></tr></table></div>
+  <div class="box"><b>현장 손님 등록</b><br>튀김소보로 [1] 판타롱부추빵 [0] ...<br><div class="btn" style="display:inline-block">대기번호 발급 → B-008</div></div>
+ </div>
+ <div class="box" style="margin-top:14px"><b>통합 대기열</b> (등록 순서)
+  <table><tr><th>번호</th><th>경로</th><th>예약</th><th>상태</th><th>변경</th></tr>
+  <tr><td>A-012</td><td><span class="src">📱앱</span></td><td>튀김소보로 3</td><td><span class="st d">수령완료</span></td><td>-</td></tr>
+  <tr><td>B-005</td><td><span class="src">🏪현장</span></td><td>부추빵 2</td><td><span class="st c">호출</span></td><td>[수령완료]</td></tr>
+  <tr><td>A-017</td><td><span class="src">📱앱</span></td><td>튀김소보로 2, 부추빵 1</td><td><span class="st w">대기</span></td><td>[호출]</td></tr>
+  <tr><td>B-008</td><td><span class="src">🏪현장</span></td><td>튀김소보로 1</td><td><span class="st w">대기</span></td><td>[호출]</td></tr></table></div>
+ <div class="box" style="margin-top:14px"><b>영업 종료 내역 (오늘)</b> — 빵별 예약 수량 합계 / 대기번호별 최종 상태 표</div>
+</div>
+
+<h2>시스템 구성도 (초안 · 클라우드 확정 후 수정)</h2>
+<div class="arch">
+ <div class="node">📱 손님<small>모바일 브라우저</small></div>
+ <div class="node">🖥️ 직원/운영자<small>PC 브라우저</small></div>
+ <div class="arr">→ HTTPS →</div>
+ <div class="cloud"><div class="node">웹 서버 (Node.js)<small>손님/운영자 화면 + REST API</small></div><div class="arr">↔</div><div class="node">🗄️ 데이터베이스<small>빵·수량·대기·예약</small></div></div>
+</div>
+</body></html>

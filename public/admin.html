@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>성심당 픽업 · 운영자</title>
+<style>
+  :root { --brand:#b5651d; --bg:#f4efe6; --line:#e6dccd; --ink:#2b2118; --muted:#8a7b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#2b2118; color:#fff; padding:12px 20px; display:flex; align-items:center; gap:20px; }
+  header h1 { font-size:18px; margin:0; }
+  nav { display:flex; gap:6px; }
+  nav button { background:transparent; color:#d8c8b4; border:0; padding:8px 14px; border-radius:8px; font-size:15px; cursor:pointer; }
+  nav button.on { background:var(--brand); color:#fff; font-weight:700; }
+  header .right { margin-left:auto; font-size:13px; color:#d8c8b4; display:flex; gap:12px; align-items:center; }
+  header .right button { background:#fff2; color:#fff; border:0; border-radius:6px; padding:6px 10px; cursor:pointer; }
+  main { padding:18px 20px; max-width:1400px; margin:0 auto; }
+  .hidden { display:none !important; }
+  .cols { display:grid; grid-template-columns:380px 1fr; gap:18px; align-items:start; }
+  @media (max-width: 900px) { .cols { grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 12px; display:flex; align-items:center; gap:8px; }
+  .card h2 .muted { font-weight:400; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px 6px; border-bottom:1px solid #f0e8dc; text-align:left; }
+  th { color:var(--muted); font-weight:600; font-size:13px; }
+  td.num, th.num { text-align:right; }
+  input[type=number] { width:64px; padding:6px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+  .btn { border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; background:var(--brand); color:#fff; font-size:14px; }
+  .btn:disabled { background:#cdbfae; cursor:default; }
+  .btn.sm { padding:5px 10px; font-size:13px; }
+  .btn.call { background:#e67e22; } .btn.done { background:#27ae60; } .btn.dark { background:var(--ink); }
+  .btn.block { width:100%; padding:12px; font-size:15px; margin-top:10px; }
+  .tag { border-radius:6px; padding:2px 8px; font-size:12px; font-weight:700; color:#fff; white-space:nowrap; }
+  .soldout { background:#c0392b; }
+  .st-WAITING { background:#7f8c8d; } .st-CALLED { background:#e67e22; } .st-DONE { background:#27ae60; }
+  .src { border:1px solid #ccc; border-radius:6px; padding:1px 6px; font-size:12px; white-space:nowrap; }
+  .src.APP { border-color:#3a7bd5; color:#3a7bd5; } .src.ONSITE { border-color:#8e44ad; color:#8e44ad; }
+  .low { color:#e67e22; font-weight:700; } .zero { color:#c0392b; font-weight:700; }
+  .issued { margin-top:12px; text-align:center; background:#fff7ec; border:2px dashed var(--brand); border-radius:12px; padding:12px; }
+  .issued .n { font-size:44px; font-weight:900; color:var(--brand); }
+  .filters { display:flex; gap:6px; margin-left:auto; }
+  .filters button { border:1px solid var(--line); background:#fff; border-radius:20px; padding:4px 12px; cursor:pointer; font-size:13px; }
+  .filters button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  tr.row-CALLED { background:#fff4e6; } tr.row-DONE td { color:#9a8f83; }
+  .big-num { font-size:18px; font-weight:800; }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center; }
+  .stat b { display:block; font-size:28px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .login { max-width:340px; margin:12vh auto; }
+  .login input { width:100%; padding:12px; font-size:18px; border:1px solid var(--line); border-radius:8px; margin:8px 0; letter-spacing:4px; }
+  .toast { position:fixed; right:20px; bottom:20px; padding:12px 16px; border-radius:10px; color:#fff; z-index:20; font-weight:600; }
+  .toast.err { background:#c0392b; } .toast.ok { background:#27ae60; }
+  .bar { height:8px; border-radius:4px; background:#f0e8dc; overflow:hidden; min-width:80px; }
+  .bar i { display:block; height:100%; background:var(--brand); }
+  @media print { header, .noprint { display:none !important; } body { background:#fff; } .card { border:0; } }
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<div id="loginView" class="card login hidden">
+  <h2>🥐 운영자 로그인</h2>
+  <p class="muted">운영자 PIN을 입력하세요.</p>
+  <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN">
+  <button class="btn block" id="loginBtn">로그인</button>
+</div>
+
+<div id="app" class="hidden">
+<header>
+  <h1>🥐 성심당 픽업 · 운영자</h1>
+  <nav>
+    <button data-tab="ops" class="on">매장 운영</button>
+    <button data-tab="report">영업 종료 내역</button>
+  </nav>
+  <div class="right"><span id="clock"></span><button id="logout">로그아웃</button></div>
+</header>
+
+<main>
+  <!-- 매장 운영 탭 -->
+  <section id="tab-ops">
+    <div class="stats" id="stats"></div>
+    <div class="cols">
+      <div>
+        <div class="card">
+          <h2>🍞 이번 회차 생산 수량 등록</h2>
+          <table>
+            <thead><tr><th>빵</th><th class="num">남은 수량</th><th>생산 추가</th></tr></thead>
+            <tbody id="prodBody"></tbody>
+          </table>
+          <button class="btn block" id="prodBtn">입력한 수량 한꺼번에 등록</button>
+          <p class="muted">등록한 수량만큼 남은 수량이 늘어나고, 손님 화면에 바로 반영됩니다.</p>
+        </div>
+
+        <div class="card">
+          <h2>🏪 현장 손님 대기 등록</h2>
+          <table>
+            <thead><tr><th>빵</th><th class="num">남음</th><th>예약 수량</th></tr></thead>
+            <tbody id="onsiteBody"></tbody>
+          </table>
+          <div class="muted" style="margin-top:8px">합계 <b id="onsiteSum">0원</b> · 결제는 매장 카운터에서 진행</div>
+          <button class="btn block dark" id="onsiteBtn">대기 번호 발급</button>
+          <div id="issued" class="issued hidden"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📋 통합 대기열 <span class="muted">앱·현장 손님을 등록 순서대로 표시 · 3초마다 갱신</span>
+          <div class="filters" id="filters">
+            <button data-f="ACTIVE" class="on">진행 중</button>
+            <button data-f="ALL">전체</button>
+            <button data-f="DONE">수령 완료</button>
+          </div>
+        </h2>
+        <table>
+          <thead><tr><th>순서</th><th>대기 번호</th><th>경로</th><th>예약 빵</th><th class="num">금액</th><th>결제</th><th>상태</th><th>등록</th><th>처리</th></tr></thead>
+          <tbody id="queueBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 영업 종료 내역 탭 -->
+  <section id="tab-report" class="hidden">
+    <div class="card noprint" style="display:flex;gap:10px;align-items:center">
+      <b>조회 날짜</b><input type="date" id="repDate">
+      <button class="btn" id="repBtn">조회</button>
+      <button class="btn dark" onclick="print()">인쇄</button>
+    </div>
+    <div id="reportArea"></div>
+  </section>
+</main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const won = (n) => n.toLocaleString('ko-KR') + '원';
+const hm = (iso) => iso ? new Date(iso).toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit' }) : '-';
+const SRC = { APP:'📱 앱', ONSITE:'🏪 현장' };
+const PAY = { PAID_MOCK:'결제완료(모의)', PAY_AT_COUNTER:'현장결제' };
+const STATUS_KO = { WAITING:'대기', CALLED:'호출', DONE:'수령 완료' };
+
+let pin = sessionStorage.getItem('adminPin');
+let breads = [], queue = [], filter = 'ACTIVE', timer = null;
+const onsite = {};
+
+function toast(msg, ok) {
+  let t = $('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.className = 'toast ' + (ok ? 'ok' : 'err'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 2500);
+}
+async function api(url, opts = {}) {
+  const res = await fetch(url, { ...opts, headers: { 'content-type':'application/json', 'x-admin-pin': pin } });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { logout(); throw new Error(data.error); }
+  if (!res.ok) throw new Error(data.error || '요청 실패');
+  return data;
+}
+
+// ── 로그인 ──
+async function login() {
+  pin = $('pinInput').value.trim();
+  try { await api('/api/admin/queue'); } catch (e) { return toast('PIN이 올바르지 않습니다.'); }
+  sessionStorage.setItem('adminPin', pin); start();
+}
+function logout() {
+  sessionStorage.removeItem('adminPin'); pin = null; clearInterval(timer);
+  $('app').classList.add('hidden'); $('loginView').classList.remove('hidden'); $('pinInput').value = '';
+}
+$('loginBtn').onclick = login;
+$('pinInput').onkeydown = (e) => { if (e.key === 'Enter') login(); };
+$('logout').onclick = logout;
+
+function start() {
+  $('loginView').classList.add('hidden'); $('app').classList.remove('hidden');
+  refresh(); clearInterval(timer); timer = setInterval(refresh, 3000);
+}
+async function refresh() {
+  $('clock').textContent = new Date().toLocaleString('ko-KR');
+  try {
+    [breads, queue] = await Promise.all([api('/api/breads'), api('/api/admin/queue')]);
+  } catch (e) { return; }
+  renderProd(); renderOnsite(false); renderQueue(); renderStats();
+}
+
+// ── 탭 ──
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x === b));
+  $('tab-ops').classList.toggle('hidden', b.dataset.tab !== 'ops');
+  $('tab-report').classList.toggle('hidden', b.dataset.tab !== 'report');
+  if (b.dataset.tab === 'report') loadReport();
+});
+
+// ── 현황 요약 ──
+function renderStats() {
+  const c = (s) => queue.filter((t) => t.status === s).length;
+  $('stats').innerHTML = [
+    ['오늘 등록', queue.length], ['대기', c('WAITING')], ['호출', c('CALLED')], ['수령 완료', c('DONE')],
+  ].map(([k, v]) => `<div class="stat">${k}<b>${v}</b></div>`).join('');
+}
+
+// ── 생산 수량 등록 ──
+function remainCell(b) {
+  return b.soldOut ? '<span class="tag soldout">품절</span>'
+    : `<span class="${b.remaining <= 5 ? 'low' : ''}">${b.remaining}개</span>`;
+}
+function renderProd() {
+  const body = $('prodBody');
+  if (body.contains(document.activeElement)) { // 입력 중에는 남은 수량만 갱신
+    breads.forEach((b) => { const c = $('rem-' + b.id); if (c) c.innerHTML = remainCell(b); });
+    return;
+  }
+  const prev = {}; body.querySelectorAll('input').forEach((i) => prev[i.dataset.id] = i.value);
+  body.innerHTML = breads.map((b) => `<tr><td>${b.name}</td><td class="num" id="rem-${b.id}">${remainCell(b)}</td>
+    <td><input type="number" min="0" step="1" data-id="${b.id}" value="${prev[b.id] || ''}" placeholder="0"> 개</td></tr>`).join('');
+}
+$('prodBtn').onclick = async () => {
+  const items = [...$('prodBody').querySelectorAll('input')]
+    .map((i) => ({ breadId: Number(i.dataset.id), qty: Number(i.value) })).filter((x) => x.qty > 0);
+  if (!items.length) return toast('생산 수량을 입력하세요.');
+  try {
+    await api('/api/admin/production', { method:'POST', body: JSON.stringify({ items }) });
+    $('prodBody').querySelectorAll('input').forEach((i) => i.value = '');
+    toast(`${items.length}종 생산 수량을 등록했습니다.`, true); document.activeElement.blur(); refresh();
+  } catch (e) { toast(e.message); }
+};
+
+// ── 현장 손님 등록 ──
+function renderOnsite(force) {
+  breads.forEach((b) => { if ((onsite[b.id] || 0) > b.remaining) onsite[b.id] = Math.max(0, b.remaining); });
+  $('onsiteBody').innerHTML = breads.map((b) => {
+    const q = onsite[b.id] || 0;
+    return `<tr><td>${b.name}</td><td class="num">${remainCell(b)}</td><td>${b.soldOut ? '-' : `
+      <button class="btn sm dark" onclick="os(${b.id},-1)" ${q ? '' : 'disabled'}>−</button>
+      <b style="display:inline-block;width:24px;text-align:center">${q}</b>
+      <button class="btn sm dark" onclick="os(${b.id},1)" ${q >= b.remaining ? 'disabled' : ''}>+</button>`}</td></tr>`;
+  }).join('');
+  const sum = breads.reduce((a, b) => a + (onsite[b.id] || 0) * b.price, 0);
+  $('onsiteSum').textContent = won(sum);
+  $('onsiteBtn').disabled = sum === 0;
+}
+window.os = (id, d) => {
+  const b = breads.find((x) => x.id === id);
+  onsite[id] = Math.min(b.remaining, Math.max(0, (onsite[id] || 0) + d)); renderOnsite();
+};
+$('onsiteBtn').onclick = async () => {
+  const items = Object.entries(onsite).filter(([, q]) => q > 0).map(([id, qty]) => ({ breadId: Number(id), qty }));
+  try {
+    const t = await api('/api/admin/tickets', { method:'POST', body: JSON.stringify({ items }) });
+    Object.keys(onsite).forEach((k) => delete onsite[k]);
+    $('issued').classList.remove('hidden');
+    $('issued').innerHTML = `손님께 안내할 대기 번호<div class="n">${t.number}</div>
+      ${t.items.map((i) => `${i.name} ${i.qty}개`).join(', ')} · ${won(t.totalPrice)}<br>
+      <span class="muted">내 앞 대기 ${t.ahead}명 · 휴대폰에서 이 번호로 상태 조회 가능</span>`;
+    toast(`${t.number} 발급 완료`, true); refresh();
+  } catch (e) { toast(e.message); refresh(); }
+};
+
+// ── 통합 대기열 ──
+document.querySelectorAll('#filters button').forEach((b) => b.onclick = () => {
+  filter = b.dataset.f;
+  document.querySelectorAll('#filters button').forEach((x) => x.classList.toggle('on', x === b));
+  renderQueue();
+});
+function renderQueue() {
+  const rows = queue.map((t, i) => ({ ...t, order: i + 1 })).filter((t) =>
+    filter === 'ALL' ? true : filter === 'DONE' ? t.status === 'DONE' : t.status !== 'DONE');
+  $('queueBody').innerHTML = rows.length ? rows.map((t) => `<tr class="row-${t.status}">
+    <td>${t.order}</td><td class="big-num">${t.number}</td><td><span class="src ${t.channel}">${SRC[t.channel]}</span></td>
+    <td>${t.items.map((i) => `${i.name} ${i.qty}`).join(', ')}</td><td class="num">${won(t.totalPrice)}</td>
+    <td class="muted">${PAY[t.paymentStatus]}</td>
+    <td><span class="tag st-${t.status}">${t.statusText}</span></td>
+    <td class="muted">${hm(t.createdAt)}</td>
+    <td>${t.status === 'WAITING' ? `<button class="btn sm call" onclick="setSt('${t.number}','CALLED')">호출</button>`
+      : t.status === 'CALLED' ? `<button class="btn sm done" onclick="setSt('${t.number}','DONE')">수령 완료</button>`
+      : `<span class="muted">${hm(t.doneAt)} 수령</span>`}</td></tr>`).join('')
+    : `<tr><td colspan="9" class="muted" style="text-align:center;padding:30px">표시할 손님이 없습니다.</td></tr>`;
+}
+window.setSt = async (num, status) => {
+  try {
+    await api('/api/admin/tickets/' + num, { method:'PATCH', body: JSON.stringify({ status }) });
+    toast(`${num} → ${STATUS_KO[status]}`, true); refresh();
+  } catch (e) { toast(e.message); }
+};
+
+// ── 영업 종료 내역 ──
+$('repDate').value = new Date().toLocaleDateString('sv-SE', { timeZone:'Asia/Seoul' });
+$('repBtn').onclick = loadReport;
+async function loadReport() {
+  let r;
+  try { r = await api('/api/admin/report?date=' + $('repDate').value); } catch (e) { return toast(e.message); }
+  const max = Math.max(1, ...r.breads.map((b) => b.reservedTotal));
+  const tot = (k) => r.breads.reduce((a, b) => a + b[k], 0);
+  $('reportArea').innerHTML = `
+    <div class="stats">
+      <div class="stat">총 대기 번호<b>${r.summary.total}</b></div>
+      <div class="stat">수령 완료<b style="color:#27ae60">${r.summary.done}</b></div>
+      <div class="stat">호출(미수령)<b style="color:#e67e22">${r.summary.called}</b></div>
+      <div class="stat">대기(미수령)<b style="color:#7f8c8d">${r.summary.waiting}</b></div>
+    </div>
+    <div class="card"><h2>🍞 빵별 예약 수량 <span class="muted">${r.date}</span></h2>
+      <table><thead><tr><th>빵</th><th class="num">생산</th><th class="num">앱 예약</th><th class="num">현장 예약</th><th class="num">예약 합계</th><th></th><th class="num">남은 수량</th></tr></thead>
+      <tbody>${r.breads.map((b) => `<tr><td>${b.name}</td><td class="num">${b.produced}</td><td class="num">${b.reservedApp}</td>
+        <td class="num">${b.reservedOnsite}</td><td class="num"><b>${b.reservedTotal}</b></td>
+        <td><div class="bar"><i style="width:${b.reservedTotal / max * 100}%"></i></div></td>
+        <td class="num ${b.remaining === 0 ? 'zero' : ''}">${b.remaining}</td></tr>`).join('')}
+        <tr><th>합계</th><th class="num">${tot('produced')}</th><th class="num">${tot('reservedApp')}</th><th class="num">${tot('reservedOnsite')}</th><th class="num">${tot('reservedTotal')}</th><th></th><th></th></tr>
+      </tbody></table>
+      <p class="muted">남은 수량은 현재 시점 기준입니다.</p></div>
+    <div class="card"><h2>📋 대기 번호별 최종 상태</h2>
+      <table><thead><tr><th>대기 번호</th><th>경로</th><th>예약 빵</th><th class="num">금액</th><th>결제</th><th>등록</th><th>호출</th><th>수령</th><th>최종 상태</th></tr></thead>
+      <tbody>${r.tickets.length ? r.tickets.map((t) => `<tr><td><b>${t.number}</b></td><td><span class="src ${t.channel}">${SRC[t.channel]}</span></td>
+        <td>${t.items.map((i) => `${i.name} ${i.qty}`).join(', ')}</td><td class="num">${won(t.totalPrice)}</td><td class="muted">${PAY[t.paymentStatus]}</td>
+        <td>${hm(t.createdAt)}</td><td>${hm(t.calledAt)}</td><td>${hm(t.doneAt)}</td>
+        <td><span class="tag st-${t.status}">${t.statusText}</span></td></tr>`).join('')
+        : '<tr><td colspan="9" class="muted" style="text-align:center">내역이 없습니다.</td></tr>'}</tbody></table></div>`;
+}
+
+if (pin) start(); else $('loginView').classList.remove('hidden');
+</script>
+</body>
+</html>
