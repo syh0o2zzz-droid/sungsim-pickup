@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>현장 전용 수량 기능</title><style>
+body{font-family:system-ui,"Malgun Gothic",sans-serif;background:#f4efe6;padding:20px;color:#2b2118}
+h2{border-left:6px solid #b5651d;padding-left:10px;margin-top:28px}.c{background:#fff;border:1px solid #e3d6c3;border-radius:12px;padding:14px;margin:10px 0}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}figure{margin:0}figcaption{font-weight:700;margin:6px 0;max-width:520px}
+.w{border:1px solid #ccc;border-radius:8px;max-width:100%}.p{width:250px;border:8px solid #222;border-radius:26px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}.ok{color:#27ae60;font-weight:800}</style></head><body>
+<h1>🏷️ 현장 전용 수량 기능 (피크 시간 현장 손님 몫 보장)</h1>
+<div class="c"><b>동작</b>: 남은 수량 = 📱 앱 예약 가능 + 🏪 현장 전용. 앱은 앱 가능 수량까지만, 현장은 현장 전용분을 먼저 쓰고 모자라면 앱 몫도 사용.
+생산 등록 시 빵별 <b>현장 비율(%)</b>만큼 자동으로 현장 전용에 배정. 운영자가 언제든 직접 조정하거나 <b>앱에 풀기</b> 가능.</div>
+
+<h2>① 운영자: 현장 비율 설정 → 생산 등록 → 자동 배정</h2>
+<div class="row">
+<figure><figcaption>빵별 현장 비율 입력 (바꾼 칸은 주황색 표시 후 [변경 내용 저장])</figcaption><img class="w" style="width:420px" src="step9/1-ratio-input.png"></figure>
+</div>
+<figure><figcaption>생산 30개·비율 30% → 튀김소보로 현장 전용 9개 / 앱 가능 21개 (앱 예약 3개 후 18개). 명란바게트는 앱 몫 2개가 모두 예약되어 앱 가능 0개</figcaption><img class="w" src="step9/2-admin-hold.png"></figure>
+
+<h2>② 손님 앱: 앱 몫이 끝나면 "앱 마감 · 매장 현장 구매 가능"</h2>
+<div class="row">
+<figure><figcaption>앱 예약 가능 수량만 표시, 명란바게트 앱 마감</figcaption><img class="p" src="step9/3-customer.png"></figure>
+<figure><figcaption>운영자가 [현장분 모두 앱에 풀기] 후 손님 화면: 명란바게트 다시 예약 가능</figcaption><img class="p" src="step9/5-customer-released.png"></figure>
+<figure><figcaption>풀기 후 운영자 화면: 현장 전용 0, 앱 가능 = 남은 수량</figcaption><img class="w" style="width:420px" src="step9/4-released.png"></figure>
+</div>
+
+<h2>③ 영업 종료 내역에 현장 전용·현장 비율 표시</h2>
+<img class="w" src="step9/6-report.png">
+
+<h2>④ 테스트 (로컬 테스트 서버)</h2>
+<div class="c"><table><tr><th>항목</th><th>결과</th></tr>
+<tr><td>비율 30% · 생산 10개 → 현장 3 / 앱 7, 손님 화면 7개 표시</td><td class="ok">✔</td></tr>
+<tr><td>앱 8개 예약 거부, 7개 성공 후 "앱 예약분 마감, 현장 구매 가능" 안내</td><td class="ok">✔</td></tr>
+<tr><td>현장 등록은 현장 전용분부터 차감, 현장 전용보다 많으면 앱 몫도 사용</td><td class="ok">✔</td></tr>
+<tr><td>현장 전용 직접 지정·앱에 풀기, 남은 수량 초과·음수·비율 150% 거부, 로그인 없이 변경 거부</td><td class="ok">✔</td></tr>
+<tr><td>동시 요청: 10개(현장 3) 에 앱 15명 + 현장 15명 → 앱 최대 7개, 현장 몫 3개 이상 보장, 정확히 10개</td><td class="ok">✔</td></tr>
+<tr><td>현재 배포 버전 DB → 새 버전 이관: 기존 내역·수량 동일, 현장 전용 기본값 0 (기존과 동일하게 동작)</td><td class="ok">✔</td></tr>
+<tr><td>기존 테스트 재실행: 로그인·지점 분리 24/24, 동시 요청 테스트 통과</td><td class="ok">✔</td></tr>
+</table><p>합계 <b>20/20</b> + 이관·회귀 테스트 통과</p></div>
+</body></html>
