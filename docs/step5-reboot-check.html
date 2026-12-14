@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang=ko><head><meta charset=utf-8><title>재부팅 후 데이터 유지</title><style>
+body{font-family:system-ui,'Malgun Gothic',sans-serif;background:#f4efe6;padding:20px;color:#2b2118}.c{background:#fff;border:1px solid #e3d6c3;border-radius:12px;padding:16px;margin:12px 0}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eee;padding:8px;text-align:left}.ok{color:#27ae60;font-weight:800}
+.big{font-size:22px;font-weight:800;color:#27ae60}ol li{margin:4px 0}</style></head><body>
+<h1>☁️ 5단계: EC2 재부팅 후 데이터 유지 확인</h1>
+<div class=c><div class=big>✔ 재부팅 전후 데이터가 완전히 동일합니다</div>
+<ol><li>재부팅 전 영업 종료 내역 저장 (4건)</li><li>EC2 콘솔에서 인스턴스 재부팅 → 서버 일시 접속 불가 확인</li>
+<li>systemd가 부팅 시 서버 자동 시작 → /healthz 응답 200</li><li>재부팅 후 영업 종료 내역 다시 조회 → 전체 비교</li></ol>
+<p>DB 파일: EC2 디스크(EBS) /var/lib/sungsim/sungsim.db</p></div>
+<div class=c><h2>빵별 (재부팅 전 / 후)</h2><table><tr><th>빵</th><th>생산</th><th>예약 합계</th><th>남은 수량</th><th>일치</th></tr><tr><td>튀김소보로</td><td>30 / 30</td><td>3 / 3</td><td>27 / 27</td><td class=ok>✔</td></tr><tr><td>판타롱부추빵</td><td>15 / 15</td><td>2 / 2</td><td>13 / 13</td><td class=ok>✔</td></tr><tr><td>명란바게트</td><td>2 / 2</td><td>2 / 2</td><td>0 / 0</td><td class=ok>✔</td></tr><tr><td>보문산메아리</td><td>5 / 5</td><td>1 / 1</td><td>4 / 4</td><td class=ok>✔</td></tr><tr><td>작은메아리</td><td>20 / 20</td><td>3 / 3</td><td>17 / 17</td><td class=ok>✔</td></tr></table></div>
+<div class=c><h2>대기 번호별 최종 상태 (재부팅 전 / 후)</h2><table><tr><th>번호</th><th>경로</th><th>예약</th><th>상태</th><th>일치</th></tr><tr><td><b>A-001</b></td><td>📱 앱</td><td>튀김소보로 2, 명란바게트 2</td><td>수령 완료 / 수령 완료</td><td class=ok>✔</td></tr><tr><td><b>B-001</b></td><td>🏪 현장</td><td>튀김소보로 1, 판타롱부추빵 2</td><td>호출 / 호출</td><td class=ok>✔</td></tr><tr><td><b>A-002</b></td><td>📱 앱</td><td>보문산메아리 1, 작은메아리 2</td><td>대기 / 대기</td><td class=ok>✔</td></tr><tr><td><b>B-002</b></td><td>🏪 현장</td><td>작은메아리 1</td><td>대기 / 대기</td><td class=ok>✔</td></tr></table></div>
+</body></html>
