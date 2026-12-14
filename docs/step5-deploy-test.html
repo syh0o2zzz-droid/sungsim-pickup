@@ -1,0 +1,539 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>5단계 배포 서버 테스트</title><style>
+body{font-family:system-ui,"Malgun Gothic",sans-serif;background:#f4efe6;padding:20px;color:#2b2118}
+.c{background:#fff;border:1px solid #e3d6c3;border-radius:10px;padding:12px;margin:10px 0}
+code{background:#2b2118;color:#ffd9a8;padding:3px 8px;border-radius:6px;display:inline-block;word-break:break-all}
+pre{background:#faf7f2;padding:8px;border-radius:6px;max-height:220px;overflow:auto;font-size:12px}
+.p{color:#27ae60;font-weight:800}.f{color:#c0392b;font-weight:800}.sum{font-size:18px;font-weight:700}</style></head><body>
+<h1>☁️ 5단계: AWS EC2 배포 서버 테스트</h1>
+<p>대상: <b>http://ec2-52-63-140-105.ap-southeast-2.compute.amazonaws.com</b> (EC2 52.63.140.105, ap-southeast-2) · 2026. 12. 14. 오전 10:45:11</p>
+<h2>배포 서버 화면 (실제 EC2에서 열어 캡처)</h2>
+<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start">
+<figure style="margin:0"><img src="step5/1-customer.png" style="width:240px;border:8px solid #222;border-radius:26px"><figcaption>손님: 남은 수량·품절</figcaption></figure>
+<figure style="margin:0"><img src="step5/2-status.png" style="width:240px;border:8px solid #222;border-radius:26px"><figcaption>손님: B-002 상태 조회</figcaption></figure>
+<figure style="margin:0;flex:1;min-width:500px"><img src="step5/3-admin.png" style="width:100%;border:1px solid #ccc;border-radius:8px"><figcaption>운영자: 통합 대기열</figcaption></figure>
+</div>
+<figure style="margin:16px 0"><img src="step5/4-report.png" style="width:100%;max-width:1100px;border:1px solid #ccc;border-radius:8px"><figcaption>운영자: 영업 종료 내역</figcaption></figure>
+<h2>API 시나리오 테스트</h2><p class="sum">결과: 18 / 18 통과</p>
+<div class="c"><span class="p">PASS</span> <b>① 운영자: 1회차 생산 수량 등록</b> · HTTP 200 · 514ms<br><code>POST /api/admin/production {"items":[{"breadId":1,"qty":30},{"breadId":2,"qty":15},{"breadId":3,"qty":2},{"breadId":4,"qty":5},{"breadId":5,"qty":20}]}</code><pre>[
+  {
+    "id": 1,
+    "name": "튀김소보로",
+    "remaining": 30
+  },
+  {
+    "id": 2,
+    "name": "판타롱부추빵",
+    "remaining": 15
+  },
+  {
+    "id": 3,
+    "name": "명란바게트",
+    "remaining": 2
+  },
+  {
+    "id": 4,
+    "name": "보문산메아리",
+    "remaining": 5
+  },
+  {
+    "id": 5,
+    "name": "작은메아리",
+    "remaining": 20
+  }
+]</pre></div><div class="c"><span class="p">PASS</span> <b>② 앱 손님: 결제 없이 예약 → 거부</b> · HTTP 402 · 428ms<br><code>POST /api/tickets {"items":[{"breadId":1,"qty":1}]}</code><pre>{
+  "error": "결제(모의)가 완료되지 않았습니다."
+}</pre></div><div class="c"><span class="p">PASS</span> <b>③ 앱 손님: 모의 결제 후 예약 → A-001</b> · HTTP 201 · 407ms<br><code>POST /api/tickets {"items":[{"breadId":1,"qty":2},{"breadId":3,"qty":2}],"payment":{"method":"MOCK","confirmed":true}}</code><pre>{
+  "number": "A-001",
+  "channel": "APP",
+  "status": "WAITING",
+  "statusText": "대기",
+  "paymentStatus": "PAID_MOCK",
+  "totalPrice": 11000,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:05.502Z",
+  "calledAt": null,
+  "doneAt": null,
+  "ahead": 0,
+  "items": [
+    {
+      "breadId": 1,
+      "name": "튀김소보로",
+      "qty": 2
+    },
+    {
+      "breadId": 3,
+      "name": "명란바게트",
+      "qty": 2
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>④ 직원: 현장 손님 등록 → B-001</b> · HTTP 201 · 431ms<br><code>POST /api/admin/tickets {"items":[{"breadId":2,"qty":2},{"breadId":1,"qty":1}]}</code><pre>{
+  "number": "B-001",
+  "channel": "ONSITE",
+  "status": "WAITING",
+  "statusText": "대기",
+  "paymentStatus": "PAY_AT_COUNTER",
+  "totalPrice": 5700,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:05.919Z",
+  "calledAt": null,
+  "doneAt": null,
+  "ahead": 1,
+  "items": [
+    {
+      "breadId": 1,
+      "name": "튀김소보로",
+      "qty": 1
+    },
+    {
+      "breadId": 2,
+      "name": "판타롱부추빵",
+      "qty": 2
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑤ 앱 손님: 예약 → A-002</b> · HTTP 201 · 443ms<br><code>POST /api/tickets {"items":[{"breadId":4,"qty":1},{"breadId":5,"qty":2}],"payment":{"method":"MOCK","confirmed":true}}</code><pre>{
+  "number": "A-002",
+  "channel": "APP",
+  "status": "WAITING",
+  "statusText": "대기",
+  "paymentStatus": "PAID_MOCK",
+  "totalPrice": 12500,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:06.376Z",
+  "calledAt": null,
+  "doneAt": null,
+  "ahead": 2,
+  "items": [
+    {
+      "breadId": 4,
+      "name": "보문산메아리",
+      "qty": 1
+    },
+    {
+      "breadId": 5,
+      "name": "작은메아리",
+      "qty": 2
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑥ 직원: 현장 손님 등록 → B-002</b> · HTTP 201 · 399ms<br><code>POST /api/admin/tickets {"items":[{"breadId":5,"qty":1}]}</code><pre>{
+  "number": "B-002",
+  "channel": "ONSITE",
+  "status": "WAITING",
+  "statusText": "대기",
+  "paymentStatus": "PAY_AT_COUNTER",
+  "totalPrice": 3000,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:06.776Z",
+  "calledAt": null,
+  "doneAt": null,
+  "ahead": 3,
+  "items": [
+    {
+      "breadId": 5,
+      "name": "작은메아리",
+      "qty": 1
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑦ 명란바게트(남은 0개) 예약 → 품절 거부</b> · HTTP 409 · 390ms<br><code>POST /api/tickets {"items":[{"breadId":3,"qty":1}],"payment":{"method":"MOCK","confirmed":true}}</code><pre>{
+  "error": "명란바게트은(는) 품절입니다."
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑧ 남은 수량보다 많이 예약 → 거부</b> · HTTP 409 · 391ms<br><code>POST /api/tickets {"items":[{"breadId":4,"qty":10}],"payment":{"method":"MOCK","confirmed":true}}</code><pre>{
+  "error": "보문산메아리의 남은 수량(4개)이 부족합니다."
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑨ 빵 목록: 차감·품절 확인</b> · HTTP 200 · 430ms<br><code>GET /api/breads</code><pre>[
+  {
+    "id": 1,
+    "name": "튀김소보로",
+    "price": 1700,
+    "remaining": 27,
+    "soldOut": false
+  },
+  {
+    "id": 2,
+    "name": "판타롱부추빵",
+    "price": 2000,
+    "remaining": 13,
+    "soldOut": false
+  },
+  {
+    "id": 3,
+    "name": "명란바게트",
+    "price": 3800,
+    "remaining": 0,
+    "soldOut": true
+  },
+  {
+    "id": 4,
+    "name": "보문산메아리",
+    "price": 6500,
+    "remaining": 4,
+    "soldOut": false
+  },
+  {
+    "id": 5,
+    "name": "작은메아리",
+    "price": 3000,
+    "remaining": 17,
+    "soldOut": false
+  }
+]</pre></div><div class="c"><span class="p">PASS</span> <b>⑩ 운영자: 통합 대기열</b> · HTTP 200 · 429ms<br><code>GET /api/admin/queue</code><pre>[
+  {
+    "number": "A-001",
+    "channel": "APP",
+    "status": "WAITING",
+    "statusText": "대기",
+    "paymentStatus": "PAID_MOCK",
+    "totalPrice": 11000,
+    "bizDate": "2026-12-14",
+    "createdAt": "2026-12-14T01:45:05.502Z",
+    "calledAt": null,
+    "doneAt": null,
+    "ahead": 0,
+    "items": [
+      {
+        "breadId": 1,
+        "name": "튀김소보로",
+        "qty": 2
+      },
+      {
+        "breadId": 3,
+        "name": "명란바게트",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "number": "B-001",
+    "channel": "ONSITE",
+    "status": "WAITING",
+    "statusText": "대기",
+    "paymentStatus": "PAY_AT_COUNTER",
+    "totalPrice": 5700,
+    "bizDate": "2026-12-14",
+    "createdAt": "2026-12-14T01:45:05.919Z",
+    "calledAt": null,
+    "doneAt": null,
+    "ahead": 1,
+    "items": [
+      {
+        "breadId": 1,
+        "name": "튀김소보로",
+        "qty": 1
+      },
+      {
+        "breadId": 2,
+        "name": "판타롱부추빵",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "number": "A-002",
+    "channel": "APP",
+    "status": "WAITING",
+    "statusText": "대기",
+    "paymentStatus": "PAID_MOCK",
+    "totalPrice": 12500,
+    "bizDate": "2026-12-14",
+    "createdAt": "2026-12-14T01:45:06.376Z",
+    "calledAt": null,
+    "doneAt": null,
+    "ahead": 2,
+    "items": [
+      {
+        "breadId": 4,
+        "name": "보문산메아리",
+        "qty": 1
+      },
+      {
+        "breadId": 5,
+        "name": "작은메아리",
+        "qty": 2
+      }
+    ]
+  },
+  {
+    "number": "B-002",
+    "channel": "ONSITE",
+    "status": "WAITING",
+    "statusText": "대기",
+    "paymentStatus": "PAY_AT_COUNTER",
+    "totalPrice": 3000,
+    "bizDate": "2026-12-14",
+    "createdAt": "2026-12-14T01:45:06.776Z",
+    "calledAt": null,
+    "doneAt": null,
+    "ahead": 3,
+    "items": [
+      {
+        "breadId": 5,
+        "name": "작은메아리",
+        "qty": 1
+      }
+    ]
+  }
+]</pre></div><div class="c"><span class="p">PASS</span> <b>⑪ 손님: B-002 상태 조회 (앞에 3명)</b> · HTTP 200 · 421ms<br><code>GET /api/tickets/B-002</code><pre>{
+  "number": "B-002",
+  "channel": "ONSITE",
+  "status": "WAITING",
+  "statusText": "대기",
+  "paymentStatus": "PAY_AT_COUNTER",
+  "totalPrice": 3000,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:06.776Z",
+  "calledAt": null,
+  "doneAt": null,
+  "ahead": 3,
+  "items": [
+    {
+      "breadId": 5,
+      "name": "작은메아리",
+      "qty": 1
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑫ 운영자: A-001 호출</b> · HTTP 200 · 390ms<br><code>PATCH /api/admin/tickets/A-001 {"status":"CALLED"}</code><pre>{
+  "number": "A-001",
+  "channel": "APP",
+  "status": "CALLED",
+  "statusText": "호출",
+  "paymentStatus": "PAID_MOCK",
+  "totalPrice": 11000,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:05.502Z",
+  "calledAt": "2026-12-14T01:45:09.229Z",
+  "doneAt": null,
+  "ahead": 0,
+  "items": [
+    {
+      "breadId": 1,
+      "name": "튀김소보로",
+      "qty": 2
+    },
+    {
+      "breadId": 3,
+      "name": "명란바게트",
+      "qty": 2
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑬ 운영자: A-001 수령 완료</b> · HTTP 200 · 396ms<br><code>PATCH /api/admin/tickets/A-001 {"status":"DONE"}</code><pre>{
+  "number": "A-001",
+  "channel": "APP",
+  "status": "DONE",
+  "statusText": "수령 완료",
+  "paymentStatus": "PAID_MOCK",
+  "totalPrice": 11000,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:05.502Z",
+  "calledAt": "2026-12-14T01:45:09.229Z",
+  "doneAt": "2026-12-14T01:45:09.625Z",
+  "ahead": 0,
+  "items": [
+    {
+      "breadId": 1,
+      "name": "튀김소보로",
+      "qty": 2
+    },
+    {
+      "breadId": 3,
+      "name": "명란바게트",
+      "qty": 2
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑭ 운영자: B-001 호출</b> · HTTP 200 · 396ms<br><code>PATCH /api/admin/tickets/B-001 {"status":"CALLED"}</code><pre>{
+  "number": "B-001",
+  "channel": "ONSITE",
+  "status": "CALLED",
+  "statusText": "호출",
+  "paymentStatus": "PAY_AT_COUNTER",
+  "totalPrice": 5700,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:05.919Z",
+  "calledAt": "2026-12-14T01:45:10.022Z",
+  "doneAt": null,
+  "ahead": 0,
+  "items": [
+    {
+      "breadId": 1,
+      "name": "튀김소보로",
+      "qty": 1
+    },
+    {
+      "breadId": 2,
+      "name": "판타롱부추빵",
+      "qty": 2
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑮ 단계 건너뛰기(A-002 대기→수령완료) → 거부</b> · HTTP 400 · 388ms<br><code>PATCH /api/admin/tickets/A-002 {"status":"DONE"}</code><pre>{
+  "error": "대기 상태에서 수령 완료(으)로 바꿀 수 없습니다."
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑯ 손님: B-002 상태 재조회 (앞에 2명)</b> · HTTP 200 · 391ms<br><code>GET /api/tickets/B-002</code><pre>{
+  "number": "B-002",
+  "channel": "ONSITE",
+  "status": "WAITING",
+  "statusText": "대기",
+  "paymentStatus": "PAY_AT_COUNTER",
+  "totalPrice": 3000,
+  "bizDate": "2026-12-14",
+  "createdAt": "2026-12-14T01:45:06.776Z",
+  "calledAt": null,
+  "doneAt": null,
+  "ahead": 2,
+  "items": [
+    {
+      "breadId": 5,
+      "name": "작은메아리",
+      "qty": 1
+    }
+  ]
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑰ PIN 없이 운영자 API → 거부</b> · HTTP 401 · 390ms<br><code>GET /api/admin/queue</code><pre>{
+  "error": "운영자 PIN이 올바르지 않습니다."
+}</pre></div><div class="c"><span class="p">PASS</span> <b>⑱ 영업 종료 내역 (재부팅 전 기준값)</b> · HTTP 200 · 405ms<br><code>GET /api/admin/report</code><pre>{
+  "date": "2026-12-14",
+  "breads": [
+    {
+      "id": 1,
+      "name": "튀김소보로",
+      "produced": 30,
+      "reservedApp": 2,
+      "reservedOnsite": 1,
+      "reservedTotal": 3,
+      "remaining": 27
+    },
+    {
+      "id": 2,
+      "name": "판타롱부추빵",
+      "produced": 15,
+      "reservedApp": 0,
+      "reservedOnsite": 2,
+      "reservedTotal": 2,
+      "remaining": 13
+    },
+    {
+      "id": 3,
+      "name": "명란바게트",
+      "produced": 2,
+      "reservedApp": 2,
+      "reservedOnsite": 0,
+      "reservedTotal": 2,
+      "remaining": 0
+    },
+    {
+      "id": 4,
+      "name": "보문산메아리",
+      "produced": 5,
+      "reservedApp": 1,
+      "reservedOnsite": 0,
+      "reservedTotal": 1,
+      "remaining": 4
+    },
+    {
+      "id": 5,
+      "name": "작은메아리",
+      "produced": 20,
+      "reservedApp": 2,
+      "reservedOnsite": 1,
+      "reservedTotal": 3,
+      "remaining": 17
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "waiting": 2,
+    "called": 1,
+    "done": 1
+  },
+  "tickets": [
+    {
+      "number": "A-001",
+      "channel": "APP",
+      "status": "DONE",
+      "statusText": "수령 완료",
+      "paymentStatus": "PAID_MOCK",
+      "totalPrice": 11000,
+      "bizDate": "2026-12-14",
+      "createdAt": "2026-12-14T01:45:05.502Z",
+      "calledAt": "2026-12-14T01:45:09.229Z",
+      "doneAt": "2026-12-14T01:45:09.625Z",
+      "ahead": 0,
+      "items": [
+        {
+          "breadId": 1,
+          "name": "튀김소보로",
+          "qty": 2
+        },
+        {
+          "breadId": 3,
+          "name": "명란바게트",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "number": "B-001",
+      "channel": "ONSITE",
+      "status": "CALLED",
+      "statusText": "호출",
+      "paymentStatus": "PAY_AT_COUNTER",
+      "totalPrice": 5700,
+      "bizDate": "2026-12-14",
+      "createdAt": "2026-12-14T01:45:05.919Z",
+      "calledAt": "2026-12-14T01:45:10.022Z",
+      "doneAt": null,
+      "ahead": 0,
+      "items": [
+        {
+          "breadId": 1,
+          "name": "튀김소보로",
+          "qty": 1
+        },
+        {
+          "breadId": 2,
+          "name": "판타롱부추빵",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "number": "A-002",
+      "channel": "APP",
+      "status": "WAITING",
+      "statusText": "대기",
+      "paymentStatus": "PAID_MOCK",
+      "totalPrice": 12500,
+      "bizDate": "2026-12-14",
+      "createdAt": "2026-12-14T01:45:06.376Z",
+      "calledAt": null,
+      "doneAt": null,
+      "ahead": 1,
+      "items": [
+        {
+          "breadId": 4,
+          "name": "보문산메아리",
+          "qty": 1
+        },
+        {
+          "breadId": 5,
+          "name": "작은메아리",
+          "qty": 2
+        }
+      ]
+    },
+    {
+      "number": "B-002",
+      "channel": "ONSITE",
+      "status": "WAITING",
+      "statusText": "대기",
+      "paymentStatus": "PAY_AT_COUNTER",
+      "totalPrice": 3000,
+      "bizDate": "2026-12-14",
+      "createdAt": "2026-12-14T01:45:06.776Z",
+      "calledAt": null,
+      "doneAt": null,
+      "ahead": 2,
+      "items": [
+        {
+          "breadId": 5,
+          "name": "작은메아리",
+          "qty": 1
+        }
+      ]
+    }
+  ]
+}</pre></div>
+</body></html>
